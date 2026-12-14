@@ -232,6 +232,9 @@ export class GetFinancials extends Query<typeof input, FinancialsView> {
         ],
       };
     }
+    // `financials` is Egypt-only, so every company here — the subject and all its peers — trades in EGP; the
+    // subject's trading currency therefore applies to the whole sector. Revisit per company if this ever widens
+    // to a mixed-currency market.
     const tradingCurrency = quote.currency;
     const reportingOf = (statements: FinancialStatements): Currency | null =>
       statements.currency !== null && isCurrency(statements.currency) ? statements.currency : null;

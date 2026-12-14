@@ -366,12 +366,24 @@ describe('GetFinancials', () => {
     const periodEndBar = (close: number) =>
       aCandle({ time: new Date('2026-06-30T00:00:00Z'), close, high: close, low: close });
     const pe = (out: FinancialsView) => out.sectorComparison?.metrics.find((m) => m.key === 'pe');
+    const fcfy = (out: FinancialsView) =>
+      out.sectorComparison?.metrics.find((m) => m.key === 'freeCashFlowYield');
 
     // ORAS reports in USD but trades in EGP; SWDY (a sector peer) reports in EGP. Both trade at EGP prices.
     function fxSector(rate: number | null = 58) {
       const research = new FakeResearchRepository();
       research.financials = {
-        ORAS: someFinancials({ eps: [['TTM Q2 26', 2]], 'roe_%': [['TTM Q2 26', 22]] }, 'ttm', 'USD'),
+        ORAS: someFinancials(
+          {
+            eps: [['TTM Q2 26', 2]],
+            'roe_%': [['TTM Q2 26', 22]],
+            fcff: [['TTM Q2 26', 100]],
+            total_debt: [['TTM Q2 26', 500]],
+            total_cash_and_cash_equivalents: [['TTM Q2 26', 100]],
+          },
+          'ttm',
+          'USD',
+        ),
         SWDY: someFinancials({ eps: [['TTM Q2 26', 5]], 'roe_%': [['TTM Q2 26', 15]] }, 'ttm', 'EGP'),
       };
       const repository = new FakeMarketDataRepository({
@@ -400,6 +412,8 @@ describe('GetFinancials', () => {
       const deps = fxSector(58);
       const out = await new GetFinancials(deps).run({ symbol: 'ORAS', compareToSector: true });
       expect(pe(out)).toMatchObject({ value: 5 });
+      // FCF yield is also price-based: EV = marketCap (100 × 10 USD) + debt 500 − cash 100 = 1400; 100/1400 × 100.
+      expect(fcfy(out)?.value).toBeCloseTo(7.1429, 3);
       expect(deps.repository.calls.getMarketIndicators).toEqual(['egypt']);
       expect(out.notes).toEqual(expect.arrayContaining([expect.stringContaining('ORAS')]));
       expect(out.notes?.join(' ')).toContain('USD/EGP');
@@ -410,6 +424,8 @@ describe('GetFinancials', () => {
       const deps = fxSector(null); // no USD/EGP indicator
       const out = await new GetFinancials(deps).run({ symbol: 'ORAS', compareToSector: true });
       expect(pe(out)?.value).toBeNull();
+      // Every price-based multiple is omitted, FCF yield included (not computed on net-debt-only EV).
+      expect(fcfy(out)?.value).toBeNull();
       expect(deps.repository.calls.getMarketIndicators).toEqual(['egypt']);
       expect(out.notes?.join(' ')).toContain('ORAS');
       expect(out.notes?.join(' ')).toContain('omitted');
