@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { Candle } from '../../../domain/market-data/candle';
 import {
+  conversionOutcome,
+  needsUsdEgpRate,
+  priceInReportingCurrency,
+} from '../../../domain/market-data/currency-conversion';
+import {
   DEFAULT_FINANCIAL_METRICS,
   FINANCIAL_MODES,
   type FinancialMode,
@@ -230,14 +235,34 @@ export class GetFinancials extends Query<typeof input, FinancialsView> {
         ],
       };
     }
-    const members: SectorMember[] = peers.flatMap((q) => {
+    const candidates = peers.flatMap((q) => {
       const statements = batch.get(q.ticker.value);
-      return statements ? [{ statements, market: figures(q) }] : [];
+      return statements ? [{ quote: q, statements }] : [];
     });
-    const statements = batch.get(quote.ticker.value) ?? own;
+    const companyStatements = batch.get(quote.ticker.value) ?? own;
+
+    // Value every company in its own reporting currency so price-based multiples divide money by money of the
+    // same currency (ADR 0023). ThndrX divides the EGP price straight by a reporting-currency figure; we convert
+    // the price first with Thndr's own USD/EGP indicator — each company by its OWN trading currency, and the
+    // rate fetched only when some company forms the EGP↔USD pair, so an all-EGP sector keeps today's behaviour
+    // and makes no extra call. A currency pair we cannot reconcile omits that company's multiples (with a note).
+    const needsRate =
+      needsUsdEgpRate(quote.currency, companyStatements.currency) ||
+      candidates.some((c) => needsUsdEgpRate(c.quote.currency, c.statements.currency));
+    const rate = needsRate ? await this.usdEgpRate(market) : null;
+    const valued = (value: number | null, q: Quote, statements: FinancialStatements): number | null =>
+      priceInReportingCurrency(value, q.currency, statements.currency, rate);
+
+    const members: SectorMember[] = candidates.map(({ quote: q, statements }) => ({
+      statements,
+      market: { ...figures(q), price: valued(q.last, q, statements) },
+    }));
     const candles = await this.valuationCandles(instrument, mode);
-    const price = valuationPrice(statements, candles ?? [], quote.last);
-    const company: SectorMember = { statements, market: { ...figures(quote), price: price.price } };
+    const price = valuationPrice(companyStatements, candles ?? [], quote.last);
+    const company: SectorMember = {
+      statements: companyStatements,
+      market: { ...figures(quote), price: valued(price.price, quote, companyStatements) },
+    };
     const result = compareWithSector(company, members, mode);
     const notes: string[] = [];
     if (sector.toLowerCase().includes('banks'))
@@ -249,6 +274,33 @@ export class GetFinancials extends Query<typeof input, FinancialsView> {
         'Thndr’s daily candles could not be loaded, so the company’s valuation multiples use the current price (as ThndrX does then).',
       );
     else if (price.reason) notes.push(CURRENT_PRICE_NOTES[price.reason]);
+    // Build the currency notes from each company's actual outcome (converted / omitted), not from whether a rate
+    // was fetched — a company reporting in a currency we cannot reconcile is omitted even when a rate is on hand.
+    const rateText = rate === null ? null : roundTo(rate, 4);
+    const companyOutcome = conversionOutcome(quote.currency, companyStatements.currency, rate);
+    if (companyOutcome === 'converted')
+      notes.push(
+        `${quote.ticker.value} reports in ${companyStatements.currency} but trades in ${quote.currency}; its price-based valuation multiples are computed on a price converted to ${companyStatements.currency} at USD/EGP ${rateText} — today's rate, which may differ from the valuation price's period-end date. A deliberate deviation from ThndrX, which does not convert.`,
+      );
+    else if (companyOutcome === 'omitted')
+      notes.push(
+        needsUsdEgpRate(quote.currency, companyStatements.currency)
+          ? `${quote.ticker.value} reports in ${companyStatements.currency} but trades in ${quote.currency}; its price-based valuation multiples are omitted because the USD/EGP rate was unavailable.`
+          : `${quote.ticker.value} reports in ${companyStatements.currency} but trades in ${quote.currency}; its price-based valuation multiples are omitted because that currency pair cannot be reconciled.`,
+      );
+    const peerOutcomes = candidates
+      .filter((c) => c.quote.ticker.value !== quote.ticker.value)
+      .map((c) => conversionOutcome(c.quote.currency, c.statements.currency, rate));
+    const convertedPeers = peerOutcomes.filter((o) => o === 'converted').length;
+    const omittedPeers = peerOutcomes.filter((o) => o === 'omitted').length;
+    if (convertedPeers > 0)
+      notes.push(
+        `${convertedPeers} sector peer${convertedPeers > 1 ? 's' : ''} reporting in another currency ${convertedPeers > 1 ? 'were' : 'was'} converted at USD/EGP ${rateText} for the price-based comparison.`,
+      );
+    if (omittedPeers > 0)
+      notes.push(
+        `${omittedPeers} sector peer${omittedPeers > 1 ? 's' : ''} reporting in a currency that could not be reconciled ${omittedPeers > 1 ? 'were' : 'was'} omitted from the price-based comparison.`,
+      );
     const priceBased = new Set(COMPARISON_METRICS.filter((d) => d.priceBased).map((d) => d.key));
     return {
       sectorComparison: {
@@ -270,6 +322,18 @@ export class GetFinancials extends Query<typeof input, FinancialsView> {
       },
       ...(notes.length ? { notes } : {}),
     };
+  }
+
+  /** Thndr's USD/EGP rate (EGP per 1 USD) from the market indicators; null when it is missing or Thndr fails. */
+  private async usdEgpRate(market: Market): Promise<number | null> {
+    try {
+      const indicators = await this.deps.repository.getMarketIndicators(market);
+      const rate = indicators.find((q) => q.ticker.value === 'USD-EGP')?.last ?? null;
+      return rate !== null && rate > 0 ? rate : null;
+    } catch (error) {
+      if (error instanceof UpstreamError || error instanceof FeatureDisabledError) return null;
+      throw error;
+    }
   }
 
   /** The daily candles ThndrX loads to price the company (3 years, 8 for `yoy`); null when Thndr fails. */
