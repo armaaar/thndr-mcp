@@ -1029,7 +1029,7 @@ Percent keys (`_%` and growth rates) are already in percent.
    used (ThndrX uses `{}` and shows nothing). The per-share section (EPS from net income / listed shares, BVPS) has no
    sector figures or rating in ThndrX and is not part of the comparison.
    A third deviation (ADR 0023): ThndrX divides the EGP price straight by a company's financials even when the
-   company reports in another currency (e.g. `ORAS` reports in USD, giving a nonsense P/E ~1510). Our adapter
+   company reports in another currency (e.g. `ORAS` reports in USD, giving a nonsense P/E ~350 vs a real ~6.4). Our adapter
    converts each company's valuation price into its own reporting currency first, using Thndr's `USD/EGP` market
    indicator (EGP per 1 USD, requested with `include_usd_rate=true` as ThndrX does), so the price-based multiples
    are meaningful and one cross-currency company does not skew the sector sample. Each company is reconciled

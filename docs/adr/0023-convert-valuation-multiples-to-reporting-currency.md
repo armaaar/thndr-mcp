@@ -11,10 +11,11 @@ thndr-mcp mirrors ThndrX so its numbers reconcile with the app (ADR 0004); the s
 
 ThndrX prices every EGX share in EGP, but a company may **report its financials in another currency**. Orascom
 Construction (`ORAS`), for instance, reports in USD. ThndrX divides the EGP price straight by the USD figures,
-which produces a meaningless multiple — an ~710 EGP price over a ~0.47 USD EPS shows a trailing P/E around
-**1,510**. Converting the price to USD first (≈710 EGP ÷ 50 ≈ 14 USD, at a USD/EGP rate of ~50) brings it back
-to a sensible ~30 (≈14 ÷ 0.47). (Figures illustrative — run `get_financials ORAS --compare-to-sector` for the
-live numbers.) A single such company also pollutes its sector's median/min/max for every price-based metric,
+which produces a meaningless multiple: `ORAS`'s TTM-Q2-26 period-end price of 720 EGP over its USD earnings shows
+a trailing P/E of about **350** — the true figure scaled up by the ~54 USD/EGP rate. Converting the price first
+(720 EGP ÷ 54.14 ≈ 13.3 USD) over the same USD EPS gives its real trailing P/E of **~6.4**, which is what the
+tool now reports (78th percentile of a sector whose median is ~29; live `get_financials ORAS --compare-to-sector`
+on 2026-12-18). A single such company also pollutes its sector's median/min/max for every price-based metric,
 because the nonsense value is a finite number that survives the "drop zero and missing" filter.
 
 Faithfully mirroring a number we can see is wrong is itself a poor outcome for a tool meant to inform. Thndr
@@ -52,7 +53,7 @@ reporting currency, so the mismatch is not detectable there; leaving it untouche
 
 - Price-based multiples (P/E, P/B, P/S, PEG, EV/EBITDA, EV/EBIT, EV/revenues, FCF yield) and the sector
   statistics derived from them become meaningful for companies that report in a currency other than they trade
-  in; the headline `ORAS` P/E drops from ~1,510 to roughly ~30 (the illustrative figures above).
+  in; the headline `ORAS` P/E drops from ~350 to ~6.4 (it reports in USD; live figures above).
 - thndr-mcp's multiples for such a company **no longer match ThndrX's**. This is the third documented deviation
   from ThndrX in the valuation path (after the period-end-price fallbacks), and like those it is surfaced in a
   note so a reader can tell why.
