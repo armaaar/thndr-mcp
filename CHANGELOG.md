@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/armaaar/thndr-mcp/compare/v0.1.0...v0.2.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deps:** Node.js 20 is no longer supported; use Node.js 22.18+, 24.11+ or 26+.
+
+### Bug Fixes
+
+* **market-data:** add reporting-currency valuation price conversion ([4d3ac20](https://github.com/armaaar/thndr-mcp/commit/4d3ac20bab80a137c66d959da63eccc4b8ac8b30))
+* **market-data:** normalize reporting currency and request the USD/EGP rate ([ce279c3](https://github.com/armaaar/thndr-mcp/commit/ce279c3477ad94542f05cb84d376806675211f65))
+* **market-data:** omit FCF yield when the valuation price is omitted ([3ccef27](https://github.com/armaaar/thndr-mcp/commit/3ccef279cf75bf57e6f54b5b23f609a0ddab0f72))
+* **market-data:** value cross-currency companies in their reporting currency ([39bbc08](https://github.com/armaaar/thndr-mcp/commit/39bbc089e3b4d0e9846a7d812461ad853e942aa3))
+* **market-data:** value cross-currency companies in their reporting currency ([4c8443d](https://github.com/armaaar/thndr-mcp/commit/4c8443d6fa16fece6f397ffaabbb42cd3003d9e5))
+* **market-data:** value each company by its own trading currency ([7d00dfa](https://github.com/armaaar/thndr-mcp/commit/7d00dfa8500e4992f0647f0398ac90889ecff316))
+* **security:** patch dependency CVEs and replace QR innerHTML with data URI ([1c3f158](https://github.com/armaaar/thndr-mcp/commit/1c3f1588d11141b36a2fe540e657dd0ef01ed3c9))
+* **security:** render the login QR as a CSP-safe data: image ([56b6187](https://github.com/armaaar/thndr-mcp/commit/56b61879b5a30c1d715a81abe8d067ab8b077715))
+
+
+### Chores
+
+* **deps:** move to tsup 9 and require Node.js 22.18, 24.11 or 26 ([0d64a21](https://github.com/armaaar/thndr-mcp/commit/0d64a21576462658de3b31eb76752fdad2f2065e))
+
 ## 0.1.0 (2026-10-06)
 
 
