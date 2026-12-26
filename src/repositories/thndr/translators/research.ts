@@ -5,8 +5,12 @@ import type {
   InflationPointDto,
   MacroReadingDto,
   MacrosDto,
+  NewsArticleDto,
+  NewsArticlesResponseDto,
   NewsItemDto,
   NewsResponseDto,
+  RumbleListDto,
+  RumbleMembershipDto,
 } from '../../../data-sources/thndr/dto/research';
 import { parseTimestamp, toNumber } from '../../../data-sources/thndr/wire';
 import {
@@ -16,16 +20,33 @@ import {
   type FinancialStatements,
 } from '../../../domain/market-data/financials';
 import type {
+  AnalysedArticle,
+  AnalysedNewsPage,
   EconomicIndicators,
   InflationPoint,
   MacroReading,
   NewsArticle,
+  NewsLocale,
   NewsPage,
+  NewsSentiment,
   YearlyReturn,
 } from '../../../domain/market-data/research';
+import type { RumbleItem, RumbleMembership } from '../../../domain/market-data/rumble';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Access level and link state only; the Rumble e-mail, uid and billing date are dropped here. */
+export function toRumbleMembership(dto: RumbleMembershipDto | null | undefined): RumbleMembership {
+  const pick = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value : null);
+  return Object.freeze({ access: pick(dto?.access), linkStatus: pick(dto?.link_status) });
+}
+
+/** The items of a Rumble list, whichever envelope Thndr uses; non-object rows are dropped. */
+export function toRumbleItems(dto: RumbleListDto | undefined): RumbleItem[] {
+  const rows = Array.isArray(dto) ? dto : isRecord(dto) ? (dto.objects ?? dto.results ?? []) : [];
+  return (Array.isArray(rows) ? rows : []).filter(isRecord).map((row) => Object.freeze({ ...row }));
+}
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null;
@@ -84,6 +105,59 @@ export function toNewsPage(dto: NewsResponseDto | null | undefined): NewsPage {
     total: isRecord(dto) ? toNumber(dto.count) : null,
     hasMore: isRecord(dto) && text(dto.next) !== null,
     articles: Object.freeze(results.map(toNewsArticle).filter((a): a is NewsArticle => a !== null)),
+  });
+}
+
+const SENTIMENTS: Record<string, NewsSentiment> = {
+  positive: 'positive',
+  neutral: 'neutral',
+  negative: 'negative',
+};
+
+/**
+ * Maps one ThndrX 3.11 news article. Title and summary come in the asked language when Thndr has it (else the
+ * original title and the English summary); the time is `published_at`, else `added_at`, as ThndrX shows it.
+ */
+export function toAnalysedArticle(
+  dto: NewsArticleDto | null | undefined,
+  locale: NewsLocale,
+): AnalysedArticle | null {
+  if (!isRecord(dto) || text(dto.key) === null) return null;
+  const i18n = (value: unknown, lang: string) => (isRecord(value) ? text(value[lang]) : null);
+  const tickers = (Array.isArray(dto.tickers) ? dto.tickers : []).filter(
+    (t): t is string => typeof t === 'string' && t !== '',
+  );
+  return Object.freeze({
+    id: text(dto.key) as string,
+    title: i18n(dto.title_i18n, locale) ?? text(dto.title) ?? '',
+    content: (i18n(dto.summary_i18n, locale) ?? i18n(dto.summary_i18n, 'en') ?? '').trim(),
+    source: text(dto.source),
+    link: text(dto.link),
+    publishedAt: parseTimestamp(dto.published_at) ?? parseTimestamp(dto.added_at),
+    market: text(dto.market),
+    tickers: Object.freeze(tickers),
+    analysis: Object.freeze({
+      sentiment: SENTIMENTS[(text(dto.sentiment) ?? '').toLowerCase()] ?? null,
+      confidence: text(dto.confidence),
+      category: text(dto.category),
+      scope: text(dto.scope),
+      egxOfficial: typeof dto.is_egx_official === 'boolean' ? dto.is_egx_official : null,
+      aiStatus: text(dto.ai_status),
+    }),
+  });
+}
+
+export function toAnalysedNewsPage(
+  dto: NewsArticlesResponseDto | null | undefined,
+  locale: NewsLocale,
+): AnalysedNewsPage {
+  const results = isRecord(dto) && Array.isArray(dto.results) ? dto.results : [];
+  return Object.freeze({
+    total: isRecord(dto) ? toNumber(dto.count) : null,
+    hasMore: isRecord(dto) && text(dto.next) !== null,
+    articles: Object.freeze(
+      results.map((r) => toAnalysedArticle(r, locale)).filter((a): a is AnalysedArticle => a !== null),
+    ),
   });
 }
 

@@ -103,6 +103,55 @@ export interface MacrosDto {
   treasury_bills?: TreasuryBillsPointDto[] | null;
 }
 
+/**
+ * `GET /krakend-thndr-x/rumble/v1/membership` (live 2026-12-18). `rumble_email`, `rumble_uid` and `next_bill_date`
+ * are personal and are never read.
+ */
+export interface RumbleMembershipDto {
+  access?: string | null;
+  link_status?: string | null;
+  [field: string]: unknown;
+}
+
+/**
+ * Rumble content lists (`/rumble/v1/calls`, `/coverage/sectors`, `/portfolios`): paginated `{objects, pagination}` in
+ * the ThndrX bundle; plain lists and `results` are accepted too.
+ */
+export type RumbleListDto =
+  | Array<Record<string, unknown>>
+  | {
+      objects?: Array<Record<string, unknown>> | null;
+      results?: Array<Record<string, unknown>> | null;
+      [field: string]: unknown;
+    }
+  | null;
+
+/** One article of ThndrX 3.11's news feeds (`news/v1/articles`, `explore/v1/news/articles`). */
+export interface NewsArticleDto {
+  key?: string | null;
+  title?: string | null;
+  title_i18n?: Record<string, string | null> | null;
+  summary_i18n?: Record<string, string | null> | null;
+  link?: string | null;
+  source?: string | null;
+  published_at?: string | null;
+  added_at?: string | null;
+  market?: string | null;
+  tickers?: string[] | null;
+  sentiment?: string | null;
+  confidence?: string | null;
+  category?: string | null;
+  scope?: string | null;
+  is_egx_official?: boolean | null;
+  ai_status?: string | null;
+}
+
+export interface NewsArticlesResponseDto {
+  count?: number | null;
+  next?: string | null;
+  results?: NewsArticleDto[] | null;
+}
+
 /** The part of the asset details read for the yearly return (`include_yearly_return=true`). */
 export interface AssetYearlyReturnDto {
   annual_return?: { value?: WireNumber; return?: string | null } | null;
