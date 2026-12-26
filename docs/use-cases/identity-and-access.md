@@ -33,6 +33,8 @@ The pending login (`LoginFlow`) and the session are persisted in the same owner-
     the tool is retried once. URL-elicitation clients open the page themselves; form-elicitation clients get a one-line
     prompt with the link; other clients get the link in progress notifications. A failed or cancelled login returns
     the original error plus a `login` field. Concurrent calls share one page; a cancelled call leaves it running.
+    With `THNDR_LOGIN_ON_DEMAND=off` the server starts no page and the tool returns its auth error, for unattended
+    callers with nobody to approve a login.
   - Thndr sends no push notification for the approval: the page and `thndr login` show the approval deep link as a
     QR code (`presentation/presenters/qr.ts`), as ThndrX does, plus the link itself.
   - Sentences addressed to an agent ("Call login_complete again.") are dropped from what the person sees (`forPerson`).

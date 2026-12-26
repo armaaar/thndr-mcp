@@ -71,10 +71,10 @@ describe('composition root (end to end, fake network)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  function build() {
+  function build(env: NodeJS.ProcessEnv = {}) {
     const fetch = fakeFetch(route);
     const config = {
-      ...loadConfig({}),
+      ...loadConfig(env),
       apiBaseUrl: 'https://prod.test',
       webBaseUrl: 'https://web.test/api',
       sessionFile: join(dir, 'session.json'),
@@ -126,6 +126,36 @@ describe('composition root (end to end, fake network)', () => {
     expect(call?.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
 
     expect((await conn.call('auth_status')).json).toMatchObject({ authenticated: true, identified: true });
+  });
+
+  describe('privacy mode (THNDR_ACCOUNT=off)', () => {
+    it('registers no portfolio or notification tool', () => {
+      const { app } = build({ THNDR_ACCOUNT: 'off' });
+      const names = app.useCases.map((t) => t.name);
+      expect(app.useCases.filter((u) => u.context === 'portfolio')).toEqual([]);
+      expect(names).not.toContain('get_notifications');
+      expect(names).not.toContain('mark_notifications_read');
+      expect(names).toEqual(
+        expect.arrayContaining(['login_start', 'get_watchlists', 'create_alert', 'screen_market']),
+      );
+    });
+
+    it('refuses account paths without calling Thndr and keeps market data working', async () => {
+      const { app, fetch } = build({ THNDR_ACCOUNT: 'off' });
+      conn = await connect(app.useCases, silent);
+      await conn.call('login_start', { email: 'me@example.com' });
+      await conn.call('login_verify_code', { code: '123456' });
+      expect((await conn.call('login_complete', { timeoutSeconds: 0 })).json).toMatchObject({
+        authenticated: true,
+      });
+
+      const before = fetch.calls.length;
+      await expect(app.api.get('/market-service/accounts/wallet-and-portfolio')).rejects.toMatchObject({
+        code: 'ACCESS_DENIED',
+      });
+      await expect(app.krakend.get('/notifications/v1')).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+      expect(fetch.calls.length).toBe(before);
+    });
   });
 
   it('builds with the real Firebase provider and default logger', () => {

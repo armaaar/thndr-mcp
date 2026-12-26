@@ -64,6 +64,35 @@ export interface NewsPage {
   readonly articles: readonly NewsArticle[];
 }
 
+export const NEWS_SENTIMENTS = ['positive', 'neutral', 'negative'] as const;
+export type NewsSentiment = (typeof NEWS_SENTIMENTS)[number];
+
+/** Thndr's AI reading of an article (ThndrX 3.11 news feed); every field is null when Thndr has none. */
+export interface NewsAnalysis {
+  readonly sentiment: NewsSentiment | null;
+  /** Thndr's confidence in the reading ("high", "medium", "low"). */
+  readonly confidence: string | null;
+  /** Topic, e.g. "Economic", "Corporate". */
+  readonly category: string | null;
+  /** Reach of the story, e.g. "global" or "local". */
+  readonly scope: string | null;
+  /** An official EGX disclosure. */
+  readonly egxOfficial: boolean | null;
+  /** Thndr's processing status of the reading ("ok" when it is complete). */
+  readonly aiStatus: string | null;
+}
+
+/** A news article with Thndr's analysis. `content` holds the summary in the asked language. */
+export interface AnalysedArticle extends NewsArticle {
+  readonly analysis: NewsAnalysis;
+}
+
+export interface AnalysedNewsPage {
+  readonly total: number | null;
+  readonly hasMore: boolean;
+  readonly articles: readonly AnalysedArticle[];
+}
+
 /** One headline macro reading (Thndr `macros.overview`). `change` is Thndr's `growth`: change from the prior reading. */
 export interface MacroReading {
   readonly value: number;

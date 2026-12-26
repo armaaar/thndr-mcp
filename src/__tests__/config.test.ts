@@ -14,6 +14,8 @@ describe('loadConfig', () => {
     expect(c.sessionFile).toMatch(/thndr-mcp[/\\]session\.json$/);
     expect(c.userAgent).toContain('thndr-mcp');
     expect(c.deviceName).toBe('thndr-mcp');
+    expect(c.accountAccess).toBe(true);
+    expect(c.loginOnDemand).toBe(true);
   });
 
   it('honours overrides', () => {
@@ -26,6 +28,8 @@ describe('loadConfig', () => {
       THNDR_LOG_LEVEL: 'debug',
       THNDR_USER_AGENT: 'ua',
       THNDR_DEVICE_NAME: 'my-laptop',
+      THNDR_ACCOUNT: 'off',
+      THNDR_LOGIN_ON_DEMAND: 'off',
     });
     expect(c).toEqual({
       apiBaseUrl: 'https://a',
@@ -36,6 +40,26 @@ describe('loadConfig', () => {
       logLevel: 'debug',
       userAgent: 'ua',
       deviceName: 'my-laptop',
+      accountAccess: false,
+      loginOnDemand: false,
     });
+  });
+
+  it('turns privacy mode on for off and for any value it does not recognise', () => {
+    for (const value of ['off', 'OFF', '0', 'no', ' false ', 'disabled', 'of']) {
+      expect(loadConfig({ THNDR_ACCOUNT: value }).accountAccess).toBe(false);
+    }
+    for (const value of [undefined, '', ' ', 'on', 'ON', 'true', '1', ' yes ']) {
+      expect(loadConfig({ THNDR_ACCOUNT: value }).accountAccess).toBe(true);
+    }
+  });
+
+  it('keeps login on demand unless it is switched off', () => {
+    for (const value of ['off', 'OFF', '0', 'no', ' false ']) {
+      expect(loadConfig({ THNDR_LOGIN_ON_DEMAND: value }).loginOnDemand).toBe(false);
+    }
+    for (const value of ['', 'on', 'maybe']) {
+      expect(loadConfig({ THNDR_LOGIN_ON_DEMAND: value }).loginOnDemand).toBe(true);
+    }
   });
 });
