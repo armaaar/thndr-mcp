@@ -4,9 +4,7 @@ import { type Currency, isCurrency } from '../shared-kernel/money';
 export type ConversionOutcome = 'unchanged' | 'converted' | 'omitted';
 
 type FxKind =
-  | { kind: 'unchanged' }
-  | { kind: 'convert'; direction: 'EGP->USD' | 'USD->EGP' }
-  | { kind: 'unsupported' };
+  { kind: 'unchanged' } | { kind: 'convert'; direction: 'EGP->USD' | 'USD->EGP' } | { kind: 'unsupported' };
 
 /**
  * Classify the trading→reporting currency relationship for one company.
