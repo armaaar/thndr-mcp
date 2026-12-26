@@ -15,6 +15,8 @@ afterEach(async () => {
 });
 
 const mode = async (path: string) => (await stat(path)).mode & 0o777;
+/** Windows has no POSIX modes (stat reports 0o666); there the session folder's ACL protects the file. */
+const posix = process.platform !== 'win32';
 
 describe('defaultSessionPath', () => {
   it('prefers THNDR_SESSION_FILE', () => {
@@ -24,7 +26,7 @@ describe('defaultSessionPath', () => {
   });
 
   it('uses XDG_CONFIG_HOME, then ~/.config', () => {
-    expect(defaultSessionPath({ XDG_CONFIG_HOME: '/cfg' })).toBe('/cfg/thndr-mcp/session.json');
+    expect(defaultSessionPath({ XDG_CONFIG_HOME: '/cfg' })).toBe(join('/cfg', 'thndr-mcp', 'session.json'));
     expect(defaultSessionPath({ XDG_CONFIG_HOME: '' })).toBe(
       join(homedir(), '.config', 'thndr-mcp', 'session.json'),
     );
@@ -48,9 +50,11 @@ describe('SessionFile', () => {
     await file.update((content) => {
       content.firebase.k = { v: 1 };
     });
-    expect(await mode(path)).toBe(0o600);
-    expect(await mode(join(dir, 'nested', 'deeper'))).toBe(0o700);
-    expect(await mode(join(dir, 'nested'))).toBe(0o700);
+    if (posix) {
+      expect(await mode(path)).toBe(0o600);
+      expect(await mode(join(dir, 'nested', 'deeper'))).toBe(0o700);
+      expect(await mode(join(dir, 'nested'))).toBe(0o700);
+    }
     const raw = await readFile(path, 'utf8');
     expect(raw.endsWith('\n')).toBe(true);
     expect(JSON.parse(raw)).toEqual({ version: 1, firebase: { k: { v: 1 } }, thndr: null, loginFlow: null });
@@ -63,7 +67,7 @@ describe('SessionFile', () => {
       mode: 0o644,
     });
     await new SessionFile(path).update(() => undefined);
-    expect(await mode(path)).toBe(0o600);
+    if (posix) expect(await mode(path)).toBe(0o600);
   });
 
   it('loads existing content and normalises missing or invalid sections', async () => {

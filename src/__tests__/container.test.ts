@@ -115,7 +115,8 @@ describe('composition root (end to end, fake network)', () => {
 
     const session = JSON.parse(await readFile(config.sessionFile, 'utf8'));
     expect(session.thndr.cookies).toEqual({ rt: 'refresh-1' });
-    expect((await stat(config.sessionFile)).mode & 0o777).toBe(0o600);
+    // Windows has no POSIX modes; there the session folder's ACL protects the file.
+    if (process.platform !== 'win32') expect((await stat(config.sessionFile)).mode & 0o777).toBe(0o600);
 
     const summary = (await conn.call('get_account_summary')).json as Record<string, unknown>;
     expect(summary).toMatchObject({ market: 'egypt' });
