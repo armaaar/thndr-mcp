@@ -156,6 +156,12 @@ export class ThndrMarketDataRepository implements MarketDataRepository {
       isOpen: status?.is_active === true,
       opensAt: parseTimestamp(hours?.session_open),
       closesAt: parseTimestamp(hours?.session_close),
+      state:
+        typeof status?.market_status === 'string' && status.market_status
+          ? status.market_status.toUpperCase()
+          : null,
+      nextOpenAt: parseTimestamp(status?.next_open_time),
+      nextCloseAt: parseTimestamp(status?.next_close_time),
     });
   }
 

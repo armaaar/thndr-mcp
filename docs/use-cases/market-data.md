@@ -160,14 +160,16 @@ Thndr account holder. Both run the same use-case class through `runAndPresent`
   3. Return the last trade's cursor as `nextCursor`.
 - **Alternative/error flows:** common errors. No trades → `nextCursor: null`.
 - **Output:** `ticker`, `trades` (`price`, `quantity`, `side` `BUY`/`SELL`/`UNKNOWN`, `time`, `cursor`),
-  `nextCursor`.
+  `nextCursor`. Thndr labels each print by the side that took liquidity: `BID` or `BUY` gives `BUY`, `ASK` or
+  `SELL` gives `SELL`, anything else `UNKNOWN`.
 - **Thndr endpoints:** resolve + `GET prod /assets-service/market-depth/v3/trades-book/{id}`.
 
 ## Market status — `get_market_status` (`GetMarketStatus`)
 
 - **Use case:** `GetMarketStatus` (`Query`) in `src/application/market-data/queries/get-market-status.ts`
 - **Invoke:** MCP `get_market_status` · CLI `thndr get-market-status [--market us]`
-- **Goal:** is the market open now, today's session times and the market's main indices and benchmarks.
+- **Goal:** is the market open now, Thndr's session state, when the next session opens and closes (weekends and
+  holidays skipped), today's regular session times and the market's main indices and benchmarks.
 - **Input:** `market` (`egypt`, `us`, `uae`; the simulator has no status → `FEATURE_DISABLED`).
 - **Main flow:**
   1. In parallel: market status + hours, the market-indicators levels feed, and the market's default indices
@@ -180,9 +182,12 @@ Thndr account holder. Both run the same use-case class through `runAndPresent`
      with a null level.
 - **Alternative/error flows:** hours failure → `opensAt`/`closesAt` null; default-list failure (or an empty list) →
   Egypt keeps the whole feed (previous behaviour), other markets `indices: []`; feed failure → only the defaults that
-  could be named, without levels; status failure → `UPSTREAM_ERROR`; auth errors as usual.
-- **Output:** `market`, `isOpen`, `opensAt`, `closesAt`, `indices` (`ticker`, `name`, `level`, `changePercent`,
-  `previousClose`). EGX regular session: Sunday–Thursday 10:00–14:30 Africa/Cairo.
+  could be named, without levels; status failure → `UPSTREAM_ERROR`; auth errors as usual. A status answer without
+  `market_status`, `next_open_time` or `next_close_time` gives a null `state`, `nextOpenAt` or `nextCloseAt`.
+- **Output:** `market`, `isOpen` (Thndr's `is_active`), `state` (Thndr's `market_status` upper-cased, e.g. `OPEN`,
+  `CLOSED`), `nextOpenAt` and `nextCloseAt` (the next session from `markets/status`, holiday-aware), `opensAt` and
+  `closesAt` (today's regular hours from `markets/hours`, whatever the day), `indices` (`ticker`, `name`, `level`,
+  `changePercent`, `previousClose`). EGX regular session: Sunday–Thursday 10:00–14:30 Africa/Cairo.
 - **Thndr endpoints:** `GET prod /market-service/markets/status`, `GET prod /market-service/markets/hours`,
   `GET prod /assets-service/assets/market-indicators`, `GET gateway /explore/v1/default-market-indicators?market=`
   (+ `GET prod /assets-service/assets/{id}` per pick, cached for the process lifetime).
@@ -424,7 +429,7 @@ Thndr account holder. Both run the same use-case class through `runAndPresent`
   fruitsAndVegetables}`), `overnightRates` (`{date, depositRate, lendingRate}`), `treasuryBills` (`{date, oneMonth,
   threeMonths, sixMonths, nineMonths, twelveMonths}`), `unemployment` (`{period, year, quarter, rate}`), `units`.
   Values are percent; `change` is Thndr's `growth` (the change from the previous reading).
-- **Thndr endpoints:** `GET web /macros`.
+- **Thndr endpoints:** `GET krakend /macros/v1/egypt`; when that call fails, `GET web /macros` (same shape).
 
 ---
 

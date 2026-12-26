@@ -163,6 +163,9 @@ export function aMarketSession(overrides: Partial<MarketSession> = {}): MarketSe
     isOpen: true,
     opensAt: new Date('2026-01-01T08:00:00Z'),
     closesAt: new Date('2026-01-01T12:30:00Z'),
+    state: 'OPEN',
+    nextOpenAt: new Date('2026-01-04T08:00:00Z'),
+    nextCloseAt: new Date('2026-01-01T12:30:00Z'),
     ...overrides,
   };
 }

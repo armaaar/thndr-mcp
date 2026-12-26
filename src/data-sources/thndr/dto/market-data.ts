@@ -204,6 +204,9 @@ export interface TradesBookResponseDto {
 /** `GET /market-service/markets/status` (§8.7a). */
 export interface MarketStatusDto {
   is_active?: boolean | null;
+  market_status?: string | null;
+  next_open_time?: string | number | null;
+  next_close_time?: string | number | null;
 }
 
 /** `GET /market-service/markets/hours` (§8.7b). */

@@ -280,7 +280,12 @@ describe('ThndrMarketDataRepository', () => {
   describe('getMarketSession', () => {
     const byPath: Responder = (req) =>
       req.url.includes('/status')
-        ? json({ is_active: true })
+        ? json({
+            is_active: true,
+            market_status: 'open',
+            next_open_time: '2026-01-18T08:00:00.000000Z',
+            next_close_time: '2026-01-15T12:30:00.000000Z',
+          })
         : json({ session_open: '2026-01-15T08:00:00Z', session_close: '2026-01-15T12:30:00Z' });
 
     it('combines status (with the board) and hours', async () => {
@@ -295,6 +300,9 @@ describe('ThndrMarketDataRepository', () => {
         isOpen: true,
         opensAt: new Date('2026-01-15T08:00:00Z'),
         closesAt: new Date('2026-01-15T12:30:00Z'),
+        state: 'OPEN',
+        nextOpenAt: new Date('2026-01-18T08:00:00Z'),
+        nextCloseAt: new Date('2026-01-15T12:30:00Z'),
       });
     });
 
@@ -306,7 +314,15 @@ describe('ThndrMarketDataRepository', () => {
       expect(fetch.calls.map((c) => c.url)).toContain(
         `${API}/market-service/markets/status?market=us&market_exchange=NOPL`,
       );
-      expect(session).toEqual({ market: 'us', isOpen: false, opensAt: null, closesAt: null });
+      expect(session).toEqual({
+        market: 'us',
+        isOpen: false,
+        opensAt: null,
+        closesAt: null,
+        state: null,
+        nextOpenAt: null,
+        nextCloseAt: null,
+      });
       await gateway.getMarketSession('uae');
       await gateway.getMarketSession('egypt');
       expect(fetch.calls.map((c) => c.url)).toEqual(

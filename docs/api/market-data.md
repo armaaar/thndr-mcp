@@ -438,6 +438,10 @@ interface Trade {                                          // [C] names from laz
 }
 ```
 
+Since ThndrX 3.11 (live 2026-12-18) v3 prints carry `side: "BID"` or `"ASK"`: the book side that took liquidity, so
+`BID` is a buyer-initiated print and `ASK` a seller-initiated one. The translator maps `BID`/`BUY` to `BUY` and
+`ASK`/`SELL` to `SELL`, in any case; anything else stays `UNKNOWN`.
+
 ---
 
 ## 4. Watchlists
@@ -913,6 +917,10 @@ Evidence: `chunks_3073-1086eff233e85e69.js:917-929`.
 interface MarketStatus { is_active: boolean; /* + status/phase fields [I] */ }   // is_active [C]
 ```
 
+thndr-mcp reads `is_active`, `market_status` (upper-cased into `state`) and `next_open_time` / `next_close_time`
+(microsecond ISO strings, live 2026-12-18). The next-session times skip weekends and holidays, unlike
+`markets/hours`, which gives today's regular hours whatever the day.
+
 It is used by the charts to decide whether to append a live point or bar (`chunks_4856:466`, `chunks_2987:4386-4393`).
 
 #### 7b. `GET /market-service/markets/hours?market=<market>` [C]
@@ -1043,6 +1051,11 @@ Percent keys (`_%` and growth rates) are already in percent.
 #### 8b. `GET x.thndr.app/api/macros`: Egypt macro data [C] [live-verified 2026-10-06]
 
 Evidence: `lazy_1328.9766ec277aa6dc9e.js:549`. No parameters.
+
+**ThndrX 3.11:** the Next.js route answers 404 (checked 2026-12-18). ThndrX now reads the same payload from KrakenD
+`GET /krakend-thndr-x/macros/v1/egypt` (client `Kc`, normal session token), which adds a `gdp` series. thndr-mcp
+reads the KrakenD route first and falls back to `/macros` when Thndr answers it with an HTTP error or an `error_*`
+key inside a 200. If the fallback fails too, the KrakenD error is reported; auth and network errors are not retried.
 
 ```ts
 interface MacrosResponse {

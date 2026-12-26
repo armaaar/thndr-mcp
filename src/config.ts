@@ -15,7 +15,7 @@ export interface AppConfig {
 }
 
 /** `x-thndrx-runtime-version` of the ThndrX build the adapters were verified against (`npm run sync:api`). */
-export const THNDRX_RUNTIME_VERSION = '3.8.3';
+export const THNDRX_RUNTIME_VERSION = '3.11.3';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
