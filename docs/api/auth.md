@@ -2,7 +2,7 @@
 
 Target: `https://x.thndr.app` web trading platform (Thndr, EGX broker).
 Source: de-minified ThndrX Next.js bundles (fetch them with `npm run sync:api`; module ids refer to deployment `dpl_56Z6BSAwsido5k8jnqCao8QoenYw`).
-Runtime version observed: **3.8.3** (sent as header `x-thndrx-runtime-version: 3.8.3`).
+Runtime version observed: **3.11.3** (sent as header `x-thndrx-runtime-version: 3.11.3`).
 
 > TL;DR — Login is a **two-stage** flow:
 > 1. **Firebase identity** (email OTP → custom token, OR Google OAuth, OR Apple OAuth) → produces a Firebase ID token.
@@ -282,7 +282,7 @@ Plus client clears all localStorage tokens + `firebase auth signOut()`.
 - **No reCAPTCHA / Firebase App Check** initialized in app code (`initializeAppCheck`, `ReCaptchaEnterpriseProvider`, `ReCaptchaV3Provider` appear only inside the Firebase SDK bundle, never called by the app). The UUID `1923d036-45ad-480b-8c6b-1d1296862f6e` (const `zq`) is an **asset id** (e.g. `…/1923d036-…/COMI.png`), **not** a device id.
 - **No custom device-id header.** "Device" identity is conveyed only by `platform: "thndrx_web"` in `/api/auth/login`, and `user_agent` in the approval deep link.
 - Headers added to requests:
-  - `x-thndrx-runtime-version: 3.8.3` (interceptor `z`, on nearly every client).
+  - `x-thndrx-runtime-version: 3.11.3` (interceptor `z`, on nearly every client).
   - `X-Correlation-ID: <uuid>` (interceptor `M.Ff`, every client).
   - `Authorization: Bearer <token>` — FULL_ACCESS / LIMITED_ACCESS / FIREBASE depending on client. Special case: if a request sets flag header `authorizationAuth`, the scheme becomes `Authorization: Auth <FULL_ACCESS>` instead of `Bearer` (interceptor `I`).
   - `X-Language: ar|en` — only when a request sets the flag header `includeLanguageHeader`; value from `localStorage["locale"]`, default `"ar"`.
@@ -375,12 +375,12 @@ The hard dependency is **Stage 2 device approval**: the full-access token can on
      `{ "token": "<firebase_auth_token>", "returnSecureToken": true }` → `{ idToken, refreshToken, expiresIn }`.
    - Refresh the Firebase ID token when needed via `POST https://securetoken.googleapis.com/v1/token?key=<apiKey>` `grant_type=refresh_token&refresh_token=…`.
    - (Google/Apple OAuth are impractical headless — prefer email OTP.)
-2. **Create token request**: `POST https://prod.thndr.app/auth-service/tokens/request` with body `{data:{scopes:[…]}, credentials:{firebase_token:<idToken>}}` and headers `x-thndrx-runtime-version: 3.8.3`, `X-Correlation-ID: <uuid>`. Get `{id, request_secret, human_id}`.
+2. **Create token request**: `POST https://prod.thndr.app/auth-service/tokens/request` with body `{data:{scopes:[…]}, credentials:{firebase_token:<idToken>}}` and headers `x-thndrx-runtime-version: 3.11.3`, `X-Correlation-ID: <uuid>`. Get `{id, request_secret, human_id}`.
 3. **Prompt the user to approve**: print the deep link `thndr://goToRoute?routeName=HUMAN_ID&requestId=<id>&human_id=<human_id>&user_agent=<ua>` and/or render it as a QR in the terminal; user approves in the mobile app.
 4. **Poll** `POST …/auth-service/tokens/request/<id>/status` `{data:{request_secret}, credentials:{firebase_token}}` every ~1 s (cap ~60 s) until `status === "approved"`.
 5. **Exchange** at the Next route: `POST https://x.thndr.app/api/auth/login {request_id, request_secret, firebase_token, platform:"thndrx_web"}`. Capture `auth_token` **and the `Set-Cookie` refresh cookie** (use a cookie jar — e.g. `tough-cookie`/`axios-cookiejar-support` — because the cookie is httpOnly and its name is not exposed; just persist whatever cookie the route sets).
 6. **Persist** the refresh cookie jar; thereafter mint access tokens with `POST https://x.thndr.app/api/auth/refresh` (empty body, send cookie jar). FULL_ACCESS lasts 15 min; the refresh cookie ~6 h (re-run device approval when it expires / on `INVALID_REFRESH_TOKEN`/`MISSING_REFRESH_TOKEN`/`EXPIRED_REFRESH_TOKEN`).
-7. **Authenticated calls**: `Authorization: Bearer <auth_token>`, `x-thndrx-runtime-version: 3.8.3`, `X-Correlation-ID: <uuid>`, optional `X-Language: en|ar`. Base URLs: `https://prod.thndr.app` (+ `/krakend-thndr-x`) and `https://x.thndr.app/api`.
+7. **Authenticated calls**: `Authorization: Bearer <auth_token>`, `x-thndrx-runtime-version: 3.11.3`, `X-Correlation-ID: <uuid>`, optional `X-Language: en|ar`. Base URLs: `https://prod.thndr.app` (+ `/krakend-thndr-x`) and `https://x.thndr.app/api`.
 
 ### Strategy B (fallback) — paste tokens from browser DevTools
 Have the user log in at `https://x.thndr.app` in a normal browser, then:

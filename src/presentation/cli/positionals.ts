@@ -18,6 +18,8 @@ export const CLI_POSITIONALS: Readonly<Record<string, readonly string[]>> = {
   get_price_performance: ['symbol'],
   get_financials: ['symbol'],
   get_news: ['symbol'],
+  get_news_feed: ['symbol'],
+  get_listing_flags: ['symbols'],
   get_tag_instruments: ['tag'],
   get_dividends: ['symbol'],
   get_position: ['symbol'],

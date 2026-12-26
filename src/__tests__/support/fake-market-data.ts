@@ -8,8 +8,9 @@ import type { Candle, CandleResolution } from '../../domain/market-data/candle';
 import type { ClosePoint, CloseSpan } from '../../domain/market-data/close-series';
 import type { Instrument, Quote } from '../../domain/market-data/instrument';
 import type { LatestPrice } from '../../domain/market-data/latest-price';
+import type { ListingDetails } from '../../domain/market-data/listing';
 import type { MarketSession, OrderBook, TapeTrade } from '../../domain/market-data/order-book';
-import type { MarketDataRepository } from '../../domain/market-data/repository';
+import type { MarketDataRepository, MarketWatchRow } from '../../domain/market-data/repository';
 import type { Screener } from '../../domain/market-data/screener';
 import { AssetId } from '../../domain/shared-kernel/asset-id';
 import type { Market } from '../../domain/shared-kernel/market';
@@ -163,6 +164,9 @@ export function aMarketSession(overrides: Partial<MarketSession> = {}): MarketSe
     isOpen: true,
     opensAt: new Date('2026-01-01T08:00:00Z'),
     closesAt: new Date('2026-01-01T12:30:00Z'),
+    state: 'OPEN',
+    nextOpenAt: new Date('2026-01-04T08:00:00Z'),
+    nextCloseAt: new Date('2026-01-01T12:30:00Z'),
     ...overrides,
   };
 }
@@ -184,6 +188,10 @@ export class FakeMarketDataRepository implements MarketDataRepository {
   instruments: Instrument[] = [];
   quotes: Partial<Record<Market, Quote[]>> = {};
   indicators: Partial<Record<Market, Quote[]>> = {};
+  /** Raw market watch rows per market. */
+  marketWatch: Partial<Record<Market, MarketWatchRow[]>> = {};
+  /** Listing details, served for the ids asked. */
+  listing: ListingDetails[] = [];
   candles: Candle[] = [];
   /** Bulk latest prices, served for the ids asked. */
   latestPrices: LatestPrice[] = [];
@@ -205,6 +213,8 @@ export class FakeMarketDataRepository implements MarketDataRepository {
     searchInstruments: [] as Array<{ query: string; market: Market }>,
     getInstrument: [] as AssetId[],
     getMarketQuotes: [] as Market[],
+    getMarketWatchRows: [] as Market[],
+    getListingDetails: [] as string[][],
     getCandles: [] as CandleCall[],
     getLatestPrices: [] as string[][],
     getCloses: [] as Array<{ id: AssetId; market: Market; span: CloseSpan }>,
@@ -243,6 +253,19 @@ export class FakeMarketDataRepository implements MarketDataRepository {
     this.calls.getMarketQuotes.push(market);
     this.fail('getMarketQuotes');
     return this.quotes[market] ?? [];
+  }
+
+  async getMarketWatchRows(market: Market): Promise<MarketWatchRow[]> {
+    this.calls.getMarketWatchRows.push(market);
+    this.fail('getMarketWatchRows');
+    return this.marketWatch[market] ?? [];
+  }
+
+  async getListingDetails(ids: readonly AssetId[]): Promise<ListingDetails[]> {
+    this.calls.getListingDetails.push(ids.map((id) => id.value));
+    this.fail('getListingDetails');
+    const wanted = new Set(ids.map((id) => id.value));
+    return this.listing.filter((d) => wanted.has(d.instrumentId.value));
   }
 
   async getCandles(id: AssetId, resolution: CandleResolution, from: Date, to: Date): Promise<Candle[]> {

@@ -162,6 +162,86 @@ describe('ThndrMarketDataRepository', () => {
     });
   });
 
+  describe('getMarketWatchRows', () => {
+    it('calls the KrakenD securities feed and keeps every scalar field', async () => {
+      const { fetch, gateway } = setup(() =>
+        json({
+          assets: [
+            {
+              asset_id: ID,
+              symbol_code: 'COMI',
+              last_trade_price: 80.5,
+              price_anchor_1w: 78,
+              enable_price_limit: true,
+              pe_ratio: null,
+              nested: { x: 1 },
+              list: [1, 2],
+            },
+            { symbol_code: 'NOID' },
+            { asset_id: '' },
+            null,
+          ],
+        }),
+      );
+      const rows = await gateway.getMarketWatchRows('uae');
+      expect(url(fetch.calls[0]?.url)).toEqual({
+        path: `${KRAKEND}/securities/v1/marketwatch`,
+        query: { market: 'adsm' },
+      });
+      expect(rows).toEqual([
+        {
+          asset_id: ID,
+          symbol_code: 'COMI',
+          last_trade_price: 80.5,
+          price_anchor_1w: 78,
+          enable_price_limit: true,
+          pe_ratio: null,
+        },
+      ]);
+      expect(Object.isFrozen(rows[0])).toBe(true);
+    });
+
+    it('returns nothing for a null list and surfaces KrakenD errors sent with HTTP 200', async () => {
+      expect(await setup(() => json({ assets: null })).gateway.getMarketWatchRows('egypt')).toEqual([]);
+      const { gateway } = setup(() => json({ error_securities: { http_status_code: 503, http_body: '' } }));
+      await expect(gateway.getMarketWatchRows('egypt')).rejects.toBeInstanceOf(UpstreamError);
+    });
+  });
+
+  describe('getListingDetails', () => {
+    const ids = Array.from(
+      { length: 12 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+
+    it('asks KrakenD for at most 10 ids per call, de-duplicated, and maps the results', async () => {
+      const { fetch, gateway } = setup(
+        (req) => {
+          const asked = new URL(req.url).searchParams.getAll('asset_id');
+          return json({
+            count: asked.length,
+            results: [...asked.map((id) => ({ id, symbol: 'X' })), { id: 'bad' }],
+          });
+        },
+        (req) => json({ results: new URL(req.url).searchParams.getAll('asset_id').map((id) => ({ id })) }),
+      );
+      const out = await gateway.getListingDetails([...ids, ids[0] as string].map((id) => AssetId.of(id)));
+      expect(fetch.calls).toHaveLength(2);
+      expect(url(fetch.calls[0]?.url).path).toBe(`${KRAKEND}/securities/v1/details`);
+      expect(new URL(fetch.calls[0]?.url ?? '').searchParams.getAll('asset_id')).toEqual(ids.slice(0, 10));
+      expect(new URL(fetch.calls[1]?.url ?? '').searchParams.getAll('asset_id')).toEqual(ids.slice(10));
+      expect(out.map((d) => d.instrumentId.value)).toEqual(ids);
+    });
+
+    it('makes no call for no ids and surfaces KrakenD errors sent with HTTP 200', async () => {
+      const empty = setup();
+      expect(await empty.gateway.getListingDetails([])).toEqual([]);
+      expect(empty.fetch.calls).toHaveLength(0);
+      const { gateway } = setup(() => json({ error_securities: { http_status_code: 502, http_body: '' } }));
+      await expect(gateway.getListingDetails([AssetId.of(ID)])).rejects.toBeInstanceOf(UpstreamError);
+    });
+  });
+
   describe('getCandles', () => {
     it('calls krakend with the lower-cased id, API resolution and unix seconds', async () => {
       const { fetch, gateway } = setup(() =>
@@ -280,7 +360,12 @@ describe('ThndrMarketDataRepository', () => {
   describe('getMarketSession', () => {
     const byPath: Responder = (req) =>
       req.url.includes('/status')
-        ? json({ is_active: true })
+        ? json({
+            is_active: true,
+            market_status: 'open',
+            next_open_time: '2026-01-18T08:00:00.000000Z',
+            next_close_time: '2026-01-15T12:30:00.000000Z',
+          })
         : json({ session_open: '2026-01-15T08:00:00Z', session_close: '2026-01-15T12:30:00Z' });
 
     it('combines status (with the board) and hours', async () => {
@@ -295,6 +380,9 @@ describe('ThndrMarketDataRepository', () => {
         isOpen: true,
         opensAt: new Date('2026-01-15T08:00:00Z'),
         closesAt: new Date('2026-01-15T12:30:00Z'),
+        state: 'OPEN',
+        nextOpenAt: new Date('2026-01-18T08:00:00Z'),
+        nextCloseAt: new Date('2026-01-15T12:30:00Z'),
       });
     });
 
@@ -306,7 +394,15 @@ describe('ThndrMarketDataRepository', () => {
       expect(fetch.calls.map((c) => c.url)).toContain(
         `${API}/market-service/markets/status?market=us&market_exchange=NOPL`,
       );
-      expect(session).toEqual({ market: 'us', isOpen: false, opensAt: null, closesAt: null });
+      expect(session).toEqual({
+        market: 'us',
+        isOpen: false,
+        opensAt: null,
+        closesAt: null,
+        state: null,
+        nextOpenAt: null,
+        nextCloseAt: null,
+      });
       await gateway.getMarketSession('uae');
       await gateway.getMarketSession('egypt');
       expect(fetch.calls.map((c) => c.url)).toEqual(

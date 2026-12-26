@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeFetch, json, type Responder } from '../../../__tests__/support/fake-fetch';
-import { NotFoundError, UpstreamError } from '../../../application/errors';
+import { NotAuthenticatedError, NotFoundError, UpstreamError } from '../../../application/errors';
 import { ThndrHttpClient } from '../../../data-sources/thndr/http-client';
 import { AssetId } from '../../../domain/shared-kernel/asset-id';
 import { Ticker } from '../../../domain/shared-kernel/ticker';
@@ -147,18 +147,103 @@ describe('ThndrResearchRepository', () => {
     });
   });
 
-  it('reads the macros from x.thndr.app', async () => {
+  it('reads the macros from the KrakenD route ThndrX 3.11 uses', async () => {
     const { fetch, repo } = setup(() =>
       json({ metadata: { description: 'Egypt Macroeconomic Data' }, overview: {}, inflation_yearly: [] }),
     );
     const out = await repo.getEconomicIndicators();
-    expect(fetch.calls[0]?.url).toBe(`${WEB}/macros`);
+    expect(fetch.calls).toHaveLength(1);
+    expect(fetch.calls[0]?.url).toBe(`${API}/krakend-thndr-x/macros/v1/egypt`);
     expect(out.description).toBe('Egypt Macroeconomic Data');
+  });
+
+  it('falls back to the old x.thndr.app route when KrakenD fails or reports an error in a 200', async () => {
+    const macros = json({ metadata: { description: 'Legacy' }, overview: {} });
+    for (const first of [
+      () => json({ detail: 'Not Found' }, 404),
+      () => json({ error_macros: { http_status_code: 503, http_body: '' } }),
+    ]) {
+      const { fetch, repo } = setup(first, () => macros.clone());
+      expect((await repo.getEconomicIndicators()).description).toBe('Legacy');
+      expect(fetch.calls[1]?.url).toBe(`${WEB}/macros`);
+    }
+  });
+
+  it('reports the KrakenD error when the old macros route fails too', async () => {
+    const { fetch, repo } = setup(
+      () => json({ error_macros: { http_status_code: 503, http_body: '' } }),
+      () => json({ detail: 'Not Found' }, 404),
+    );
+    await expect(repo.getEconomicIndicators()).rejects.toThrow(/503/);
+    expect(fetch.calls).toHaveLength(2);
+  });
+
+  it('does not try the old macros route when the session is rejected', async () => {
+    const { fetch, repo } = setup(
+      () => json({}, 401),
+      () => json({}, 401),
+    );
+    await expect(repo.getEconomicIndicators()).rejects.toBeInstanceOf(NotAuthenticatedError);
+    expect(fetch.calls.every((c) => !c.url.startsWith(WEB))).toBe(true);
   });
 
   it('reads Thndr’s yearly return from the asset details', async () => {
     const { fetch, repo } = setup(() => json({ id: ID, annual_return: { value: 30.01, return: 'gain' } }));
     expect(await repo.getYearlyReturn(AssetId.of(ID))).toEqual({ percent: 30.01, direction: 'gain' });
     expect(fetch.calls[0]?.url).toBe(`${API}/assets-service/assets/${ID}?include_yearly_return=true`);
+  });
+});
+
+describe('ThndrResearchRepository Rumble gateway', () => {
+  it('reads the membership through KrakenD and keeps only access and link status', async () => {
+    const { fetch, repo } = setup(() =>
+      json({
+        access: null,
+        link_status: 'NOT_LINKED',
+        next_bill_date: '2027-01-01',
+        rumble_email: 'someone@example.com',
+        rumble_uid: 'u1',
+      }),
+    );
+    expect(await repo.getRumbleMembership()).toEqual({ access: null, linkStatus: 'NOT_LINKED' });
+    expect(fetch.calls[0]?.url).toBe(`${API}/krakend-thndr-x/rumble/v1/membership`);
+  });
+
+  it('reads each section from its gateway path, in any list envelope', async () => {
+    const { fetch, repo } = setup(
+      () => json({ objects: [{ id: 'c1' }, 'junk'], pagination: { total: 1 } }),
+      () => json([{ id: 's1' }]),
+      () => json({ results: [{ id: 'p1' }] }),
+    );
+    expect(await repo.getRumbleItems('calls')).toEqual([{ id: 'c1' }]);
+    expect(await repo.getRumbleItems('coverage-sectors')).toEqual([{ id: 's1' }]);
+    expect(await repo.getRumbleItems('portfolios')).toEqual([{ id: 'p1' }]);
+    expect(fetch.calls.map((c) => new URL(c.url).pathname)).toEqual([
+      '/krakend-thndr-x/rumble/v1/calls',
+      '/krakend-thndr-x/rumble/v1/coverage/sectors',
+      '/krakend-thndr-x/rumble/v1/portfolios',
+    ]);
+  });
+
+  it('surfaces a missing entitlement sent inside an HTTP 200', async () => {
+    const body = JSON.stringify({
+      detail: { msg: 'Rumble refused the request: NOT_ENOUGH_ENTITLEMENTS', type: 'NOT_ENOUGH_ENTITLEMENTS' },
+    });
+    const { repo } = setup(() => json({ error_rumble: { http_status_code: 403, http_body: body } }));
+    await expect(repo.getRumbleItems('calls')).rejects.toMatchObject({
+      status: 403,
+      upstreamCode: 'NOT_ENOUGH_ENTITLEMENTS',
+    });
+  });
+
+  it('treats an empty or odd payload as no items and no membership', async () => {
+    const { repo } = setup(
+      () => json(null),
+      () => json({ objects: 'x' }),
+      () => json({ access: '  ', link_status: 7 }),
+    );
+    expect(await repo.getRumbleItems('calls')).toEqual([]);
+    expect(await repo.getRumbleItems('calls')).toEqual([]);
+    expect(await repo.getRumbleMembership()).toEqual({ access: null, linkStatus: null });
   });
 });

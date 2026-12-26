@@ -4,24 +4,48 @@ import type {
   FinancialsBatchDto,
   FinancialsDto,
   MacrosDto,
+  NewsArticlesResponseDto,
   NewsResponseDto,
+  RumbleListDto,
+  RumbleMembershipDto,
 } from '../../data-sources/thndr/dto/research';
 import type { ThndrHttpClient } from '../../data-sources/thndr/http-client';
 import { assertNoKrakendError } from '../../data-sources/thndr/krakend';
 import type { FinancialMode, FinancialStatements } from '../../domain/market-data/financials';
-import type { EconomicIndicators, NewsPage, YearlyReturn } from '../../domain/market-data/research';
-import type { NewsQuery, ResearchRepository } from '../../domain/market-data/research-repository';
+import type {
+  AnalysedNewsPage,
+  EconomicIndicators,
+  NewsPage,
+  YearlyReturn,
+} from '../../domain/market-data/research';
+import type {
+  NewsFeedQuery,
+  NewsQuery,
+  ResearchRepository,
+} from '../../domain/market-data/research-repository';
+import type { RumbleItem, RumbleMembership, RumbleSection } from '../../domain/market-data/rumble';
 import type { AssetId } from '../../domain/shared-kernel/asset-id';
 import type { Market } from '../../domain/shared-kernel/market';
 import type { Ticker } from '../../domain/shared-kernel/ticker';
 import { accountMarket } from './markets';
 import {
+  toAnalysedNewsPage,
   toEconomicIndicators,
   toFinancialStatements,
   toFinancialsBatch,
   toNewsPage,
+  toRumbleItems,
+  toRumbleMembership,
   toYearlyReturn,
 } from './translators/research';
+
+/** Rumble through Thndr's KrakenD (ThndrX flag `thndrx_web_rumble_gateway`), reached with the normal session. */
+const RUMBLE_GATEWAY = '/krakend-thndr-x/rumble/v1';
+const RUMBLE_PATHS: Readonly<Record<RumbleSection, string>> = {
+  calls: '/calls',
+  'coverage-sectors': '/coverage/sectors',
+  portfolios: '/portfolios',
+};
 
 const isNotFound = (error: unknown) => error instanceof UpstreamError && error.status === 404;
 /** Articles per page, as Thndr's legacy news feed serves them. */
@@ -92,6 +116,34 @@ export class ThndrResearchRepository implements ResearchRepository {
     }
   }
 
+  /**
+   * ThndrX 3.11's analysed news: an instrument's from KrakenD `news/v1/articles`, Egypt's market-wide from the app
+   * gateway's `explore/v1/news/articles` (both carry sentiment, confidence, category and the EGX-official flag).
+   */
+  async getNewsFeed(query: NewsFeedQuery): Promise<AnalysedNewsPage> {
+    const page = { page: query.page, page_size: query.pageSize };
+    try {
+      if (query.assetId) {
+        const path = '/krakend-thndr-x/news/v1/articles';
+        const data = await this.api.get<NewsArticlesResponseDto>(path, {
+          query: { asset_id: query.assetId.value, ...page },
+        });
+        assertNoKrakendError(data, `GET ${path}`);
+        return toAnalysedNewsPage(data, query.locale);
+      }
+      const path = '/explore/v1/news/articles';
+      const data = await this.gateway.get<NewsArticlesResponseDto>(path, {
+        query: { market: 'egypt', ...page },
+      });
+      assertNoKrakendError(data, `GET ${path}`);
+      return toAnalysedNewsPage(data, query.locale);
+    } catch (error) {
+      // Django REST pagination answers 404 ("Invalid page") past the last page.
+      if (query.page > 1 && isNotFound(error)) return toAnalysedNewsPage({ results: [] }, query.locale);
+      throw error;
+    }
+  }
+
   /** The gateway's market news (docs/api/mobile-app.md §2.6; same item shape as the legacy feed, live 2026-10-06). */
   private async getMarketNews(market: Market, page: number): Promise<NewsPage> {
     const path = '/news/v1/market';
@@ -102,8 +154,41 @@ export class ThndrResearchRepository implements ResearchRepository {
     return toNewsPage(data);
   }
 
+  /**
+   * ThndrX 3.11 serves the macros from KrakenD (`/krakend-thndr-x/macros/v1/egypt`, same shape plus a `gdp` series)
+   * and removed the Next.js `/macros` route (404 since 2026-12). The old route stays as a fallback when Thndr answers
+   * the KrakenD route with an error; if the fallback fails too, the KrakenD error is the one reported. Auth and
+   * network errors are not retried on the old route.
+   */
   async getEconomicIndicators(): Promise<EconomicIndicators> {
-    return toEconomicIndicators(await this.web.get<MacrosDto>('/macros'));
+    const path = '/krakend-thndr-x/macros/v1/egypt';
+    try {
+      const data = await this.api.get<MacrosDto>(path);
+      assertNoKrakendError(data, `GET ${path}`);
+      return toEconomicIndicators(data);
+    } catch (error) {
+      if (!(error instanceof UpstreamError)) throw error;
+      try {
+        return toEconomicIndicators(await this.web.get<MacrosDto>('/macros'));
+      } catch {
+        throw error;
+      }
+    }
+  }
+
+  async getRumbleMembership(): Promise<RumbleMembership> {
+    const path = `${RUMBLE_GATEWAY}/membership`;
+    const data = await this.api.get<RumbleMembershipDto>(path);
+    assertNoKrakendError(data, `GET ${path}`);
+    return toRumbleMembership(data);
+  }
+
+  async getRumbleItems(section: RumbleSection): Promise<RumbleItem[]> {
+    const path = `${RUMBLE_GATEWAY}${RUMBLE_PATHS[section]}`;
+    const data = await this.api.get<RumbleListDto>(path);
+    // A missing entitlement arrives as `error_rumble` (403 NOT_ENOUGH_ENTITLEMENTS) inside an HTTP 200.
+    assertNoKrakendError(data, `GET ${path}`);
+    return toRumbleItems(data);
   }
 
   async getYearlyReturn(id: AssetId): Promise<YearlyReturn | null> {

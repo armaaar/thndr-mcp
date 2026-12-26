@@ -1,7 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { FeatureDisabledError, NotAuthenticatedError, UpstreamError } from '../../application/errors';
+import {
+  AccessDeniedError,
+  FeatureDisabledError,
+  NotAuthenticatedError,
+  UpstreamError,
+} from '../../application/errors';
 import type { AccessTokenProvider } from '../../application/ports/access-token-provider';
 import type { Logger } from '../../application/ports/logger';
+import { stripAccountKeys } from './account-guard';
+
+/** Local guards a client applies before anything reaches Thndr (privacy mode, ADR 0024). */
+export interface RequestGuard {
+  /** Refuse paths this returns true for (account endpoints in privacy mode). */
+  denyPath?: (path: string) => boolean;
+  /** Remove keys matching this pattern from every successful response, at any depth. */
+  stripKeys?: RegExp;
+}
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export type QueryValue = string | number | boolean | undefined | null | ReadonlyArray<string | number>;
@@ -28,6 +42,8 @@ export interface ThndrHttpClientOptions {
   userAgent?: string;
   /** Waits before retrying a rate-limited read (tests inject a fake). */
   sleep?: (ms: number) => Promise<void>;
+  /** Privacy guard; none by default. */
+  guard?: RequestGuard;
 }
 
 /** Longest wait honoured before retrying a rate-limited read. */
@@ -89,6 +105,7 @@ export class ThndrHttpClient {
     path: string,
     options: RequestOptions = {},
   ): Promise<HttpResponse<T>> {
+    this.enforceGuard(method, path);
     const auth = options.auth ?? 'full';
     let response = await this.send(method, path, options, auth);
     if (method === 'GET' && response.status === 429) {
@@ -132,6 +149,15 @@ export class ThndrHttpClient {
       else url.searchParams.set(key, String(value));
     }
     return url.toString();
+  }
+
+  /** Throws before any network call when the guard refuses `method path`. */
+  private enforceGuard(method: HttpMethod, path: string): void {
+    if (this.options.guard?.denyPath?.(path)) {
+      throw new AccessDeniedError(
+        `Privacy mode: ${method} ${path} reads account data and was not sent (unset THNDR_ACCOUNT to allow it).`,
+      );
+    }
   }
 
   private requireTokenProvider(): AccessTokenProvider {
@@ -198,6 +224,12 @@ export class ThndrHttpClient {
         response.status,
         code,
       );
+    }
+    const stripKeys = this.options.guard?.stripKeys;
+    if (stripKeys) {
+      const removed = stripAccountKeys(payload, stripKeys);
+      if (removed > 0)
+        this.options.logger?.info('thndr: privacy mode removed account keys', { method, path, removed });
     }
     return payload as T;
   }

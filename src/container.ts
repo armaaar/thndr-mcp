@@ -1,4 +1,5 @@
 import type { Persistence } from '@firebase/auth';
+import { applyAccessPolicy } from './application/access-policy';
 import { CreateAlert } from './application/engagement/commands/create-alert';
 import { CreateWatchlist } from './application/engagement/commands/create-watchlist';
 import { DeleteAlert } from './application/engagement/commands/delete-alert';
@@ -27,16 +28,20 @@ import { GetEconomicIndicators } from './application/market-data/queries/get-eco
 import { GetFinancials } from './application/market-data/queries/get-financials';
 import { GetIndexConstituents } from './application/market-data/queries/get-index-constituents';
 import { GetInstrumentDetails } from './application/market-data/queries/get-instrument-details';
+import { GetListingFlags } from './application/market-data/queries/get-listing-flags';
 import { GetMarketDepth } from './application/market-data/queries/get-market-depth';
 import { GetMarketMovers } from './application/market-data/queries/get-market-movers';
 import { GetMarketStatus } from './application/market-data/queries/get-market-status';
+import { GetMarketWatch } from './application/market-data/queries/get-market-watch';
 import { GetMarkets } from './application/market-data/queries/get-markets';
 import { GetNews } from './application/market-data/queries/get-news';
+import { GetNewsFeed } from './application/market-data/queries/get-news-feed';
 import { GetPeers } from './application/market-data/queries/get-peers';
 import { GetPriceHistory } from './application/market-data/queries/get-price-history';
 import { GetPricePerformance } from './application/market-data/queries/get-price-performance';
 import { GetPriceSnapshot } from './application/market-data/queries/get-price-snapshot';
 import { GetRecentTrades } from './application/market-data/queries/get-recent-trades';
+import { GetRumble } from './application/market-data/queries/get-rumble';
 import { GetScreeners } from './application/market-data/queries/get-screeners';
 import { GetTagInstruments } from './application/market-data/queries/get-tag-instruments';
 import { GetTags } from './application/market-data/queries/get-tags';
@@ -68,7 +73,8 @@ import { createFilePersistence } from './data-sources/firebase/file-persistence'
 import { FirebaseIdentityProvider } from './data-sources/firebase/firebase-identity-provider';
 import { SessionFile } from './data-sources/local/session-file';
 import { StderrLogger } from './data-sources/logging/stderr-logger';
-import { type FetchFn, ThndrHttpClient } from './data-sources/thndr/http-client';
+import { ACCOUNT_KEY_RE, isAccountPath } from './data-sources/thndr/account-guard';
+import { type FetchFn, type RequestGuard, ThndrHttpClient } from './data-sources/thndr/http-client';
 import { FileLoginFlowRepository } from './repositories/local/login-flow-repository';
 import { FileSessionRepository } from './repositories/local/session-repository';
 import { HttpThndrAuthGateway } from './repositories/thndr/auth-gateway';
@@ -99,6 +105,12 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
   const identity = overrides.identity
     ? overrides.identity(persistence)
     : new FirebaseIdentityProvider(persistence);
+  // Privacy mode guards every client that carries the session token. The login clients (no token provider) are left
+  // alone: login is a sequence of POSTs and reads no account data.
+  const dataGuard: RequestGuard = {
+    denyPath: config.accountAccess ? undefined : isAccountPath,
+    stripKeys: config.accountAccess ? undefined : ACCOUNT_KEY_RE,
+  };
   const http = (baseUrl: string, tokenProvider?: SessionTokenProvider) =>
     new ThndrHttpClient({
       baseUrl,
@@ -108,6 +120,7 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
       language: config.language,
       userAgent: config.userAgent,
       logger,
+      guard: tokenProvider ? dataGuard : undefined,
     });
 
   // Identity & Access
@@ -161,7 +174,7 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
   };
 
   /** Every use case of the application, in the order they are listed to users. */
-  const useCases: UseCase[] = [
+  const allUseCases: UseCase[] = [
     new GetAuthStatus(login),
     new StartLogin(login),
     new VerifyLoginCode(login),
@@ -176,6 +189,8 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
     new GetMarketDepth(market),
     new GetRecentTrades(market),
     new GetMarketStatus(market),
+    new GetMarketWatch(market),
+    new GetListingFlags(market),
     new ScreenMarket(market),
     new GetScreeners(market),
     new GetIndexConstituents(market),
@@ -183,7 +198,9 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
     new GetPricePerformance(market),
     new GetFinancials(market),
     new GetNews(market),
+    new GetNewsFeed(market),
     new GetEconomicIndicators(market),
+    new GetRumble(market),
     new GetMarkets(market),
     new GetMarketMovers(market),
     new GetTrending(market),
@@ -215,6 +232,9 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
     new GetNotifications(engagement),
     new MarkNotificationsRead(engagement),
   ];
+
+  /** What this deployment exposes: privacy mode removes use cases before the MCP server or the CLI see them. */
+  const useCases = applyAccessPolicy(allUseCases, { accountAccess: config.accountAccess });
 
   return { useCases, logger, api, krakend, appGateway };
 }

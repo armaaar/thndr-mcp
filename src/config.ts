@@ -12,10 +12,16 @@ export interface AppConfig {
   userAgent: string;
   /** Device name in the login approval deep link (shown as a QR code, so keep it short). */
   deviceName: string;
+  /**
+   * Account access. On when `THNDR_ACCOUNT` is unset or `on`; `off` (or any value it does not recognise) turns on
+   * privacy mode (ADR 0024): no portfolio or notification tools are registered, account paths are refused by the HTTP
+   * client and money keys are stripped from every response.
+   */
+  accountAccess: boolean;
 }
 
 /** `x-thndrx-runtime-version` of the ThndrX build the adapters were verified against (`npm run sync:api`). */
-export const THNDRX_RUNTIME_VERSION = '3.8.3';
+export const THNDRX_RUNTIME_VERSION = '3.11.3';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
@@ -29,5 +35,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       env.THNDR_USER_AGENT ||
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 thndr-mcp',
     deviceName: env.THNDR_DEVICE_NAME || 'thndr-mcp',
+    accountAccess: isOnOrUnset(env.THNDR_ACCOUNT),
   };
+}
+
+/**
+ * Unset, empty, `on`, `true`, `1` or `yes` (any case) keep a default-on feature on; any other value switches it off,
+ * so a mistyped value fails closed.
+ */
+function isOnOrUnset(value: string | undefined): boolean {
+  const trimmed = (value ?? '').trim();
+  return trimmed === '' || /^(on|true|1|yes)$/i.test(trimmed);
 }

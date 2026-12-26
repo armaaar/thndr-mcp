@@ -36,6 +36,12 @@ export interface TapeTrade {
 export interface MarketSession {
   readonly market: string;
   readonly isOpen: boolean;
+  /** Today's regular session hours (`markets/hours`), whatever the day. */
   readonly opensAt: Date | null;
   readonly closesAt: Date | null;
+  /** Thndr's session state (`market_status`, e.g. OPEN, CLOSED), upper-cased. */
+  readonly state: string | null;
+  /** Next session open and close from `markets/status`: skips weekends and holidays. */
+  readonly nextOpenAt: Date | null;
+  readonly nextCloseAt: Date | null;
 }

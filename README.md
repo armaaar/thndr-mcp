@@ -154,7 +154,7 @@ for Egypt, and US/UAE price history is closing prices only — so a tool asked f
 | Area | MCP tool names (CLI uses kebab-case) |
 | --- | --- |
 | Session | `auth_status`, `login_start`, `login_verify_code`, `login_request_approval`, `login_complete`, `login_import_session`, `logout` |
-| Market data | `search_instruments`, `get_instrument_details`, `get_price_snapshot`, `get_price_history`, `get_market_depth`, `get_recent_trades`, `get_market_status`, `screen_market`, `get_screeners`, `get_index_constituents`, `get_peers`, `get_price_performance`, `get_financials`, `get_news`, `get_economic_indicators`, `get_markets`, `get_market_movers`, `get_trending`, `get_tags`, `get_tag_instruments`, `get_dividends` |
+| Market data | `search_instruments`, `get_instrument_details`, `get_price_snapshot`, `get_price_history`, `get_market_depth`, `get_recent_trades`, `get_market_status`, `get_market_watch`, `get_listing_flags`, `screen_market`, `get_screeners`, `get_index_constituents`, `get_peers`, `get_price_performance`, `get_financials`, `get_news`, `get_news_feed`, `get_economic_indicators`, `get_rumble`, `get_markets`, `get_market_movers`, `get_trending`, `get_tags`, `get_tag_instruments`, `get_dividends` |
 | Portfolio | `get_account_summary`, `get_account_positions`, `get_position`, `get_account_orders`, `get_realized_returns`, `get_closed_trades`, `get_sell_journal`, `get_trading_metrics`, `get_account_activity`, `get_portfolio_allocation`, `get_portfolio_performance`, `get_savings` |
 | Engagement | `get_watchlists`, `get_watchlist`, `create_watchlist`, `edit_watchlist`, `delete_watchlist`, `get_alerts`, `get_alert`, `create_alert`, `update_alert`, `delete_alert`, `get_notifications`, `mark_notifications_read` |
 
@@ -162,6 +162,25 @@ Tool names follow the [IBKR MCP](docs/adr/0008-ibkr-mcp-as-reference.md) where T
 (create, edit, delete, mark read, login steps) return a short receipt — ids, flags and a message — rather than the
 full object; call the matching query to see the new state (e.g. `create_watchlist` → `get_watchlist`,
 `update_alert` → `get_alert`). Details are in [`docs/use-cases`](docs/use-cases).
+
+## Privacy mode
+
+Set `THNDR_ACCOUNT=off` to give an agent market data, watchlists and alerts without your cash, holdings, orders or
+notifications ([ADR 0024](docs/adr/0024-privacy-mode-and-write-lock.md)). Unset or `on`, every tool is available as
+before. Any value it does not recognise also turns privacy mode on, so a typo keeps your account hidden.
+
+- The 12 portfolio tools, `get_notifications` and `mark_notifications_read` are removed. A removed tool is never
+  registered: the MCP server does not list it and the CLI has no such command.
+- Every HTTP client that carries the session token checks each request before it is sent
+  ([`account-guard.ts`](src/data-sources/thndr/account-guard.ts)). A path with an account segment (`orders`,
+  `positions`, `portfolio`, `wallet-and-portfolio`, `account-activities`, `savings`, `notifications`,
+  `funding-service` and others) is refused with `ACCESS_DENIED`.
+- Keys that carry account money (`cash`, `balance`, `buying_power`, `wallet`, `portfolio_value`, `cost_basis`,
+  `average_cost` and their variants) are stripped from every response at any depth.
+
+The login clients carry no token and skip these checks: login is a sequence of `POST`s and reads no account data.
+`get_rumble` stays available and still says whether the account can read Rumble (plan name and link status); the
+Rumble e-mail, id and billing date are never returned.
 
 ## Configuration
 
@@ -174,6 +193,7 @@ full object; call the matching query to see the new state (e.g. `create_watchlis
 | `THNDR_API_BASE_URL` / `THNDR_WEB_BASE_URL` | `https://prod.thndr.app` / `https://x.thndr.app/api` | API endpoints |
 | `THNDR_USER_AGENT` | Chrome-like | User agent of HTTP requests to Thndr |
 | `THNDR_DEVICE_NAME` | `thndr-mcp` | Device name in the login approval link (shown as a QR code; keep it short) |
+| `THNDR_ACCOUNT` | on | `off` (or any value other than `on`, `true`, `1`, `yes`) turns on [privacy mode](#privacy-mode): no portfolio or notification tools, account paths refused |
 
 ## Development
 

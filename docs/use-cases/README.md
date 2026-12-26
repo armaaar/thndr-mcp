@@ -41,6 +41,10 @@ exits 1 (2 for `INVALID_INPUT`). Common codes:
 `NOT_AUTHENTICATED`, `SESSION_EXPIRED`, `NOT_FOUND`, `UPSTREAM_ERROR` (with `status` / `upstreamCode` when known),
 business-rule codes such as `LOGIN_NOT_STARTED`, and `INTERNAL_ERROR` for anything unexpected.
 
+With `THNDR_ACCOUNT=off` (privacy mode, [ADR 0024](../adr/0024-privacy-mode-and-write-lock.md)) the composition root
+removes every Portfolio use case plus `get_notifications` and `mark_notifications_read` before either delivery
+mechanism sees the list, and the authenticated HTTP clients refuse account paths with `ACCESS_DENIED` before sending.
+
 ## Identity & Access — [details](identity-and-access.md)
 
 | MCP tool | CLI command | Use case | Thndr endpoint(s) | IBKR equivalent |
@@ -68,6 +72,8 @@ All authenticated calls of the other contexts may additionally trigger `POST web
 | `get_market_depth` | `thndr get-market-depth <symbol>` | `GetMarketDepth` (`market-data/queries/get-market-depth.ts`) | (resolve) + `GET prod /assets-service/market-depth/{id}` | — (not in IBKR MCP) |
 | `get_recent_trades` | `thndr get-recent-trades <symbol>` | `GetRecentTrades` (`market-data/queries/get-recent-trades.ts`) | (resolve) + `GET prod /assets-service/market-depth/v3/trades-book/{id}` | — |
 | `get_market_status` | `thndr get-market-status` | `GetMarketStatus` (`market-data/queries/get-market-status.ts`) | `GET prod /market-service/markets/status`, `/markets/hours`, `GET prod /assets-service/assets/market-indicators` + `GET gateway /explore/v1/default-market-indicators` (the market's indices) | — (market clock) |
+| `get_market_watch` | `thndr get-market-watch` | `GetMarketWatch` (`market-data/queries/get-market-watch.ts`) | `GET krakend /securities/v1/marketwatch?market=` | `get_price_snapshot` (closest) |
+| `get_listing_flags` | `thndr get-listing-flags [symbols…]` | `GetListingFlags` (`market-data/queries/get-listing-flags.ts`) | `GET krakend /securities/v1/marketwatch?market=egypt` + `GET krakend /securities/v1/details?asset_id=…` (10 ids per call) | — |
 | `screen_market` | `thndr screen-market` | `ScreenMarket` (`market-data/queries/screen-market.ts`) | `GET prod /assets-service/assets/marketwatch` (+ index members, `GET prod /users-service/screeners/{id}` for `screenerId`) | — |
 | `get_screeners` | `thndr get-screeners` | `GetScreeners` (`market-data/queries/get-screeners.ts`) | `GET prod /users-service/screeners` (+ ThndrX's built-in presets) | — |
 | `get_index_constituents` | `thndr get-index-constituents <index>` | `GetIndexConstituents` (`market-data/queries/get-index-constituents.ts`) | `GET prod /assets-service/assets/marketwatch` + `GET prod /assets-service/assets/{indexId}` (`constituents`) + `GET prod /assets-service/assets/market-indicators` (names) | — |
@@ -75,7 +81,9 @@ All authenticated calls of the other contexts may additionally trigger `POST web
 | `get_price_performance` | `thndr get-price-performance <symbol>` | `GetPricePerformance` (`market-data/queries/get-price-performance.ts`) | (resolve) + `GET krakend /feed/advanced-charts/v2/{id}/trades` (1D, ~5 years; Egypt) / `GET prod /assets-service/charts` (`1M`, `1y`, `all`; elsewhere) + `GET prod /assets-service/assets/{id}?include_yearly_return=true` | — (PortfolioAnalyst-style statistics) |
 | `get_financials` | `thndr get-financials <symbol>` | `GetFinancials` (`market-data/queries/get-financials.ts`) | (resolve) + `GET web /financials`; sector comparison: + `GET prod /assets-service/assets/marketwatch` + `GET web /financials?symbols=` | — (fundamentals) |
 | `get_news` | `thndr get-news [symbol]` | `GetNews` (`market-data/queries/get-news.ts`) | (resolve) + `GET prod /api/post/news/`; US market news: `GET gateway /news/v1/market` | — |
-| `get_economic_indicators` | `thndr get-economic-indicators` | `GetEconomicIndicators` (`market-data/queries/get-economic-indicators.ts`) | `GET web /macros` | — |
+| `get_news_feed` | `thndr get-news-feed [symbol]` | `GetNewsFeed` (`market-data/queries/get-news-feed.ts`) | (resolve) + `GET krakend /news/v1/articles`; market-wide: `GET gateway /explore/v1/news/articles?market=egypt` | — |
+| `get_economic_indicators` | `thndr get-economic-indicators` | `GetEconomicIndicators` (`market-data/queries/get-economic-indicators.ts`) | `GET krakend /macros/v1/egypt` (fallback `GET web /macros`) | — |
+| `get_rumble` | `thndr get-rumble` | `GetRumble` (`market-data/queries/get-rumble.ts`) | `GET krakend /rumble/v1/membership` + `GET krakend /rumble/v1/{calls,coverage/sectors,portfolios}` | — |
 | `get_markets` | `thndr get-markets` | `GetMarkets` (`market-data/queries/get-markets.ts`) | `GET prod /compliance-service/eligibilities/v2/visible-markets` (+ the per-market capability table) | — (account markets) |
 | `get_market_movers` | `thndr get-market-movers` | `GetMarketMovers` (`market-data/queries/get-market-movers.ts`) | `GET prod /assets-service/assets/rank` (Egypt, US) | — (scanner-like) |
 | `get_trending` | `thndr get-trending` | `GetTrending` (`market-data/queries/get-trending.ts`) | `GET gateway /explore/v1/assets/trending` + (resolve) per id | — |
@@ -91,10 +99,12 @@ KrakenD, `https://prod.thndr.app/krakend-thndr-app`.
 Markets (ADR 0021; market data follows the instrument's own market, the simulator reads Egypt's data):
 **all markets** — `search_instruments`, `get_instrument_details` (indices Egypt only), `get_price_snapshot` (thin
 quotes outside Egypt), `get_price_history` (closing prices outside Egypt), `get_peers` (no same-sector list outside
-Egypt), `get_price_performance` (from closes outside Egypt), `get_news`, `get_markets`, `get_dividends`; **Egypt,
+Egypt), `get_price_performance` (from closes outside Egypt), `get_news`, `get_markets`, `get_dividends`,
+`get_market_watch` (the market code goes to Thndr as is; checked live for Egypt only); **Egypt,
 US, UAE** — `get_market_status`, `get_trending`; **Egypt and US** — `get_market_movers`, `get_tags`,
 `get_tag_instruments`; **Egypt only** — `get_market_depth`, `get_recent_trades`, `screen_market`, `get_index_constituents`,
-`get_financials`, `get_economic_indicators` (others answer `FEATURE_DISABLED` without calling Thndr).
+`get_financials`, `get_economic_indicators` (others answer `FEATURE_DISABLED` without calling Thndr), and
+`get_listing_flags` and `get_news_feed`, which take no `market` input. `get_rumble` is not tied to a market.
 
 ## Portfolio — [details](portfolio.md)
 
