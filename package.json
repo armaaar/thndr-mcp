@@ -1,6 +1,6 @@
 {
   "name": "thndr-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Unofficial, community MCP server and CLI for the Thndr broker — not affiliated with Thndr; not financial advice; use at your own risk.",
   "license": "Apache-2.0",
   "author": "armaaar",
