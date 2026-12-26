@@ -32,14 +32,14 @@ orders and never moves funds. Trade in the Thndr app.
 
 ## Requirements
 
-- Node.js ≥ 20 (`.nvmrc` pins 22 for development: `nvm use`)
+- Node.js 22.18+, 24.11+ or 26+ (`.nvmrc` pins 22 for development: `nvm use`)
 - A Thndr account with the **Thndr mobile app logged in on your phone** (needed to approve logins)
 - Access to ThndrX (it currently requires a *Thndr Trader* subscription)
 
 ## Install
 
-thndr-mcp installs straight from GitHub (an npm package will follow); you need Node.js ≥ 20. `npx` downloads and
-builds it on first use, so there is nothing to clone.
+thndr-mcp installs straight from GitHub (an npm package will follow); you need Node.js 22.18+, 24.11+
+or 26+. `npx` downloads and builds it on first use, so there is nothing to clone.
 
 ### Claude Code
 

@@ -18,7 +18,7 @@ shared path ([ADR 0012](adr/0012-use-case-classes-shared-by-mcp-and-cli.md)), sh
 | ADR | Summary |
 | --- | --- |
 | [0001](adr/0001-record-architecture-decisions.md) | Decisions are recorded as numbered, immutable ADRs. |
-| [0002](adr/0002-typescript-on-nodejs.md) | Strict TypeScript on Node.js ≥ 20, MCP SDK + zod, Vitest, Biome; build refined by 0014. |
+| [0002](adr/0002-typescript-on-nodejs.md) | Strict TypeScript on Node.js, MCP SDK + zod, Vitest, Biome; build refined by 0014, minimum Node.js version by 0025. |
 | [0003](adr/0003-ddd-hexagonal-architecture.md) | DDD layers and the four bounded contexts; layout refined by 0011 then 0015, use-case shape by 0012. |
 | [0004](adr/0004-reverse-engineer-thndrx-web-client.md) | The ThndrX web client (`x.thndr.app`) is the source of truth for the API. |
 | [0005](adr/0005-testing-strategy.md) | No real network in tests; ≥ 95 % coverage gate. |
@@ -39,6 +39,8 @@ shared path ([ADR 0012](adr/0012-use-case-classes-shared-by-mcp-and-cli.md)), sh
 | [0020](adr/0020-apache-license-and-disclaimer.md) | Apache-2.0 (unmodified) plus NOTICE and DISCLAIMER.md; the disclaimer is shown in the README, CLI, MCP instructions and login page. |
 | [0021](adr/0021-all-thndr-markets.md) | Markets egypt, us, uae and simulator, Thndr's wire codes mapped in the adapters, and a per-market feature table that makes unsupported combinations fail fast. |
 | [0022](adr/0022-distribution-ci-cd-and-versioning.md) | Installs from GitHub (`npx -y github:armaaar/thndr-mcp`), SemVer via release-please release PRs, CI on every PR, packages attached to GitHub Releases, npm publish gated on a secret. |
+| [0023](adr/0023-convert-valuation-multiples-to-reporting-currency.md) | `get_financials` converts each company's price into the currency it reports in (EGP↔USD) before computing price-based multiples; other mismatches are omitted with a note. |
+| [0025](adr/0025-node-22-minimum.md) | Node.js 22.18+, 24.11+ or 26+, the range tsup 9 needs, because installing from GitHub builds on the user's Node; CI builds on the oldest versions. |
 
 ## Domains — [`domains/`](domains/README.md)
 

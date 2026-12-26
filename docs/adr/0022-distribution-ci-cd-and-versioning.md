@@ -1,6 +1,6 @@
 # 0022. Distribution, CI/CD and versioning
 
-- Status: Accepted
+- Status: Accepted — supported Node.js versions and the smoke test refined by [0025](0025-node-22-minimum.md)
 - Date: 2026-10-06
 
 ## Context
