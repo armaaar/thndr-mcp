@@ -13,6 +13,8 @@ import type {
   RecommendationsResponseDto,
   ScreenerDto,
   ScreenersResponseDto,
+  SecuritiesDetailsResponseDto,
+  SecuritiesMarketwatchResponseDto,
   TradesBookResponseDto,
 } from '../../data-sources/thndr/dto/market-data';
 import type { ThndrHttpClient } from '../../data-sources/thndr/http-client';
@@ -22,18 +24,21 @@ import type { Candle, CandleResolution } from '../../domain/market-data/candle';
 import type { ClosePoint, CloseSpan } from '../../domain/market-data/close-series';
 import type { Instrument, Quote } from '../../domain/market-data/instrument';
 import type { LatestPrice } from '../../domain/market-data/latest-price';
+import type { ListingDetails } from '../../domain/market-data/listing';
 import type { MarketSession, OrderBook, TapeTrade } from '../../domain/market-data/order-book';
-import type { MarketDataRepository } from '../../domain/market-data/repository';
+import type { MarketDataRepository, MarketWatchRow } from '../../domain/market-data/repository';
 import type { Screener } from '../../domain/market-data/screener';
 import type { AssetId } from '../../domain/shared-kernel/asset-id';
 import type { Market } from '../../domain/shared-kernel/market';
 import { accountMarket, instrumentMarket, statusExchange } from './markets';
+import { toListingDetails } from './translators/listing';
 import {
   indicatorToQuote,
   mapRows,
   toCandle,
   toConstituentIds,
   toInstrument,
+  toMarketWatchRow,
   toOrderBook,
   toQuote,
   toTapeTrade,
@@ -45,6 +50,8 @@ import { toScreener } from './translators/screener';
 const FEED = { include_feed: true, feed_detail: true } as const;
 /** Ids per bulk-price request (the mobile app batches its gateway reads by 50). */
 const PRICE_BATCH = 50;
+/** Ids per `securities/v1/details` request: Thndr returns at most 10 results whatever the paging parameters. */
+const DETAILS_BATCH = 10;
 
 /**
  * Adapter for Thndr's market-data endpoints (docs/api/market-data.md).
@@ -85,6 +92,29 @@ export class ThndrMarketDataRepository implements MarketDataRepository {
       query: { market: instrumentMarket(market) },
     });
     return mapRows(data?.assets, toQuote);
+  }
+
+  async getMarketWatchRows(market: Market): Promise<MarketWatchRow[]> {
+    const path = '/securities/v1/marketwatch';
+    const data = await this.krakend.get<SecuritiesMarketwatchResponseDto>(path, {
+      query: { market: instrumentMarket(market) },
+    });
+    assertNoKrakendError(data, `GET ${path}`);
+    return mapRows(data?.assets, toMarketWatchRow);
+  }
+
+  async getListingDetails(ids: readonly AssetId[]): Promise<ListingDetails[]> {
+    const path = '/securities/v1/details';
+    const unique = [...new Map(ids.map((id) => [id.value, id])).values()];
+    const out: ListingDetails[] = [];
+    // Sequential on purpose: a whole board is ~30 small calls, and ThndrX itself never fans these out.
+    for (let i = 0; i < unique.length; i += DETAILS_BATCH) {
+      const batch = unique.slice(i, i + DETAILS_BATCH).map((id) => id.value);
+      const data = await this.krakend.get<SecuritiesDetailsResponseDto>(path, { query: { asset_id: batch } });
+      assertNoKrakendError(data, `GET ${path}`);
+      out.push(...mapRows(data?.results, toListingDetails));
+    }
+    return out;
   }
 
   async getCandles(id: AssetId, resolution: CandleResolution, from: Date, to: Date): Promise<Candle[]> {
@@ -156,6 +186,12 @@ export class ThndrMarketDataRepository implements MarketDataRepository {
       isOpen: status?.is_active === true,
       opensAt: parseTimestamp(hours?.session_open),
       closesAt: parseTimestamp(hours?.session_close),
+      state:
+        typeof status?.market_status === 'string' && status.market_status
+          ? status.market_status.toUpperCase()
+          : null,
+      nextOpenAt: parseTimestamp(status?.next_open_time),
+      nextCloseAt: parseTimestamp(status?.next_close_time),
     });
   }
 

@@ -48,6 +48,8 @@ API: [docs/api/market-data.md](../api/market-data.md), market status in
 | **Market cap** | Derived: `listedShares × last`. |
 | **Relative volume** | `volume / averageVolume30d × 100` (percent of the 30-day average). |
 | **Marketwatch** | Thndr's whole-market snapshot: one quote row per instrument of a market. |
+| **Market watch row** (`MarketWatchRow`) | One instrument's full ThndrX market watch record (KrakenD `securities/v1/marketwatch`): every scalar field, keyed as Thndr names it. Unlike a `Quote`, it is not mapped to domain fields. |
+| **Listing details** (`ListingDetails`) / **restriction flags** | An EGX instrument's listing status from `securities/v1/details`: tradable, shariah-compliant, volatile, illiquid, close-only, marked for delisting (with its date), foreigners allowed, OTC, rights, IPO and more; booleans are null when Thndr does not say. `restrictionsOf` lists the restriction flags it raises, in a fixed order. |
 | **Market indicators** | Index levels and reference rates, returned as sparse quotes (last, previous close, change %). Thndr's feed ignores the market and mixes every market's indicators (EGX indices, US ETFs, ADX indices, USD/EGP); the market's default indices pick from it. |
 | **Candle** / **resolution** | One OHLCV bar. Resolutions: `1min`, `5min`, `10min`, `1h`, `1d`, `1w` (wire `1MIN`…`1W`). Egypt only: Thndr's candles are empty for US/UAE instruments. |
 | **Close point** / **closing-price history** | `{time, close}` — only a close. Outside Egypt the price history is a series of close points; open, high, low and volume are unknown and never derived. |
@@ -57,7 +59,7 @@ API: [docs/api/market-data.md](../api/market-data.md), market status in
 | **Order book** (market depth) | Bids and asks aggregated by price level, each with quantity and order count, plus total bid/ask quantity. |
 | **Spread** | Best ask − best bid, absolute and as percent of the mid price. |
 | **Tape** (time & sales) | Executed trades (`TapeTrade`: price, quantity, side `BUY`/`SELL`/`UNKNOWN`, time, cursor). Paged backwards with a cursor. |
-| **Market session** | Whether the market is open now, with today's open/close times. |
+| **Market session** | Whether the market is open now and Thndr's session state, with today's regular open/close times and the next session's open/close (weekends and holidays skipped). |
 | **Screen** | Filtering and ranking the marketwatch snapshot by criteria (gainers, losers, most active, unusual volume, value…). |
 | **Financial statement metric** | One line of a company's financials as Thndr reports it, by key (`revenues`, `net_income`, `total_assets`, `roe_%`, `revenue_growth_1y`…) with one value per period. Keys ending in `_%` and growth rates are percent. |
 | **Reporting basis** (`FinancialMode`) | How periods are cut: **TTM** (`ttm`, trailing twelve months at each quarter end, "TTM Q2 26": flows are 12-month sums; our default, comparable across companies), **QoQ** (`qoq`, single quarters, "Q2 26"; ThndrX's default view), **YoY** (`yoy`, fiscal years, "2025"). |

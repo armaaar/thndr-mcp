@@ -27,9 +27,11 @@ import { GetEconomicIndicators } from './application/market-data/queries/get-eco
 import { GetFinancials } from './application/market-data/queries/get-financials';
 import { GetIndexConstituents } from './application/market-data/queries/get-index-constituents';
 import { GetInstrumentDetails } from './application/market-data/queries/get-instrument-details';
+import { GetListingFlags } from './application/market-data/queries/get-listing-flags';
 import { GetMarketDepth } from './application/market-data/queries/get-market-depth';
 import { GetMarketMovers } from './application/market-data/queries/get-market-movers';
 import { GetMarketStatus } from './application/market-data/queries/get-market-status';
+import { GetMarketWatch } from './application/market-data/queries/get-market-watch';
 import { GetMarkets } from './application/market-data/queries/get-markets';
 import { GetNews } from './application/market-data/queries/get-news';
 import { GetPeers } from './application/market-data/queries/get-peers';
@@ -176,6 +178,8 @@ export function compose(config: AppConfig, overrides: CompositionOverrides = {})
     new GetMarketDepth(market),
     new GetRecentTrades(market),
     new GetMarketStatus(market),
+    new GetMarketWatch(market),
+    new GetListingFlags(market),
     new ScreenMarket(market),
     new GetScreeners(market),
     new GetIndexConstituents(market),

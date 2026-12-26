@@ -109,6 +109,51 @@ export interface MarketwatchResponseDto {
   assets?: MarketwatchAssetDto[] | null;
 }
 
+/**
+ * Krakend `GET /securities/v1/marketwatch?market=` (the route ThndrX's market watch calls since late 2026; captured
+ * 2026-12-18): about 61 fields per asset, a superset of the assets-service payload. Kept open because
+ * `get_market_watch` passes every scalar field through.
+ */
+export interface SecuritiesMarketwatchResponseDto {
+  assets?: Array<Record<string, unknown>> | null;
+}
+
+/** One KrakenD `securities/v1/details` result (84 fields; the listing ones are typed). */
+export interface SecuritiesDetailsDto {
+  id?: string | null;
+  symbol?: string | null;
+  isin?: string | null;
+  reuters?: string | null;
+  market_id?: string | null;
+  industry?: string | null;
+  is_tradable?: boolean | null;
+  is_shariah_compliant?: boolean | null;
+  is_volatile?: boolean | null;
+  is_illiquid?: boolean | null;
+  is_close_only?: boolean | null;
+  is_marked_for_delisting?: boolean | null;
+  delisting_date?: string | null;
+  are_foreigners_allowed?: boolean | null;
+  marginable?: boolean | null;
+  is_otc?: boolean | null;
+  is_right?: boolean | null;
+  is_ipo?: boolean | null;
+  is_realtime_price_enabled?: boolean | null;
+  is_buy_market_order_enabled?: boolean | null;
+  is_excluded_from_top_gainers_and_losers?: boolean | null;
+  risk_level?: string | null;
+  ceo?: string | null;
+  hq?: string | null;
+  established_at?: string | null;
+  [field: string]: unknown;
+}
+
+/** KrakenD `GET /securities/v1/details?asset_id=…` (repeatable; Thndr answers at most 10 results per call). */
+export interface SecuritiesDetailsResponseDto {
+  count?: number | null;
+  results?: SecuritiesDetailsDto[] | null;
+}
+
 /** Krakend `GET /feed/advanced-charts/v2/{id}/trades` (§2.2). */
 export interface CandleDto {
   timestamp?: string | number | null;
@@ -204,6 +249,9 @@ export interface TradesBookResponseDto {
 /** `GET /market-service/markets/status` (§8.7a). */
 export interface MarketStatusDto {
   is_active?: boolean | null;
+  market_status?: string | null;
+  next_open_time?: string | number | null;
+  next_close_time?: string | number | null;
 }
 
 /** `GET /market-service/markets/hours` (§8.7b). */
