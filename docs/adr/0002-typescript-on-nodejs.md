@@ -1,6 +1,7 @@
 # 0002. TypeScript on Node.js
 
-- Status: Accepted — module resolution and build refined by [0014](0014-extensionless-imports-and-bundled-build.md)
+- Status: Accepted — module resolution and build refined by [0014](0014-extensionless-imports-and-bundled-build.md),
+  minimum Node.js version by [0025](0025-node-22-minimum.md)
 - Date: 2026-10-06
 
 ## Context

@@ -20,8 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Node 20 is the oldest runtime we support (package.json engines), but vitest 5 needs Node 22+: Node 20 is
-        # checked by the package job below, which runs the built CLI and server on it.
+        # The latest release of each supported line; the package job below covers the oldest ones.
         node: ['22', '24']
     steps:
       - uses: actions/checkout@v7
@@ -41,19 +40,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20', '22']
+        # The oldest Node of each supported line (package.json engines, ADR 0025). Installing from GitHub builds the
+        # package on the user's own Node, so it is built here on these versions too, not only run.
+        node: ['22.18.0', '24.11.0']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - name: Pack what users install
+      - name: Build and pack what users install
         run: npm pack
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
       - name: Install the tarball in a fresh project and run both commands
         run: |
           tarball="$PWD/$(ls thndr-mcp-*.tgz)"

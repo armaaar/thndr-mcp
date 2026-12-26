@@ -11,7 +11,7 @@ export default defineConfig({
   },
   format: ['esm'],
   platform: 'node',
-  target: 'node20',
+  target: 'node22.18',
   outDir: 'dist',
   clean: true,
   sourcemap: true,

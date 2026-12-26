@@ -23,7 +23,6 @@ Dependabot cannot move an overridden package, so drop each override once its con
 
 | Override | Why | Remove when |
 | --- | --- | --- |
-| `tsup` → `esbuild ^0.28.2` | tsup 8 allows only esbuild `^0.27` (GHSA-g7r4-m6w7-qqqr) | tsup allows esbuild `^0.28` |
 | `js-beautify` → `glob ^15.0.8`, `editorconfig` → `minimatch ^11.0.18` | js-beautify 2.0.3 pulls vulnerable glob 13 / minimatch 10 | js-beautify depends on glob ≥ 15 and editorconfig on minimatch ≥ 11 |
 
 ## Versions and releases
