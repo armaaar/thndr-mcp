@@ -12,16 +12,21 @@ async function main(): Promise<void> {
     process.stdout.write(`${VERSION}\n`);
     return;
   }
-  const app = compose(loadConfig());
+  const config = loadConfig();
+  const app = compose(config);
   const server = createMcpServer({
     version: VERSION,
     useCases: app.useCases,
     logger: app.logger,
-    login: {
-      start: (useCases) => startBrowserLogin(useCases, { logger: app.logger }),
-      open: openInBrowser,
-      logger: app.logger,
-    },
+    ...(config.loginOnDemand
+      ? {
+          login: {
+            start: (useCases) => startBrowserLogin(useCases, { logger: app.logger }),
+            open: openInBrowser,
+            logger: app.logger,
+          },
+        }
+      : {}),
   });
   await server.connect(new StdioServerTransport());
   app.logger.info('thndr-mcp: ready on stdio', { tools: app.useCases.length });
