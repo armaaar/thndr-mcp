@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.3.0](https://github.com/armaaar/thndr-mcp/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* add a privacy mode that hides account data ([6d585a7](https://github.com/armaaar/thndr-mcp/commit/6d585a769785ed489b3ac6632822db657491a9c6))
+* add the analysed news feed ([21dd103](https://github.com/armaaar/thndr-mcp/commit/21dd1030de7a7bc2f367cde26224dfea98a7cb49))
+* add the full market watch and each stock's listing flags ([e363e6a](https://github.com/armaaar/thndr-mcp/commit/e363e6a5b0c878b14bd96ff0de2e86dd6e306563))
+* **infra:** add privacy mode (THNDR_ACCOUNT=off) ([9e5e75c](https://github.com/armaaar/thndr-mcp/commit/9e5e75c71cde690b0222aa9b39ad48579b7c4d7d))
+* let scheduled runs skip the login page ([7af75fe](https://github.com/armaaar/thndr-mcp/commit/7af75fe376a9881c5c42f8e64a870dc44e604bef))
+* **market-data:** add get_market_watch and get_listing_flags ([ce0acd8](https://github.com/armaaar/thndr-mcp/commit/ce0acd844698cb2402408de065e7f55e0e7fa67e))
+* **market-data:** add get_news_feed ([5f0a504](https://github.com/armaaar/thndr-mcp/commit/5f0a504273d490118e60236c966e06f2e8e889f1))
+* **market-data:** add the next session and session state to get_market_status ([4cc198f](https://github.com/armaaar/thndr-mcp/commit/4cc198f12bd1db508e5078b91e7a65a7afc05883))
+* **market-data:** return typed, paged market watch rows and report unknown listing flags ([88dc05c](https://github.com/armaaar/thndr-mcp/commit/88dc05ce0770814fa4c7d8548b1b5bbf096e8650))
+* **mcp:** let unattended callers turn off login on demand ([103815e](https://github.com/armaaar/thndr-mcp/commit/103815e29e4ab15e0d8fd55b7b3eb15bcc57aa1e))
+
+
+### Bug Fixes
+
+* **infra:** keep financials ratios and fail closed on unknown THNDR_ACCOUNT values ([bc149e0](https://github.com/armaaar/thndr-mcp/commit/bc149e04f63937ab31978c8aaf8b3a4b1c3416d9))
+* **infra:** sync with ThndrX 3.11.3 ([4268d96](https://github.com/armaaar/thndr-mcp/commit/4268d96b5bb98bc2627e4d9ca126bebbf7415f70))
+* **market-data:** leave indices out of get_listing_flags ([5072c00](https://github.com/armaaar/thndr-mcp/commit/5072c003174e2e9fcb6d31b6dd28b4657d05a41a))
+* **market-data:** leave the change empty for stocks with no trade today ([de99fe8](https://github.com/armaaar/thndr-mcp/commit/de99fe8420d6d61d33b9f4618fed3c1d15ef8c67))
+* **market-data:** match market watch rows to live Thndr data ([553df60](https://github.com/armaaar/thndr-mcp/commit/553df601eb275abefa730d42ec7942af8e05e83d))
+* **market-data:** read ASK prints as buys and BID prints as sells ([c3eb375](https://github.com/armaaar/thndr-mcp/commit/c3eb37517b8941765bca19ba47834a3fba3d9649))
+* **market-data:** report no change for a stock with no trade today ([31fb1fb](https://github.com/armaaar/thndr-mcp/commit/31fb1fb6f39392e5fbfcc1fcf7678d3340c17274))
+* **market-data:** report the KrakenD macros error when the old route fails too ([09409c5](https://github.com/armaaar/thndr-mcp/commit/09409c59522269b6374a06beae04b4961edb48a6))
+* **market-data:** report unusable listing symbols as missing and note market watch coverage ([711831f](https://github.com/armaaar/thndr-mcp/commit/711831fa31b676638f037ec37b221f20fccddd5c))
+* update to ThndrX 3.11.3 (trades, economic data, market hours) ([e9133b8](https://github.com/armaaar/thndr-mcp/commit/e9133b8f692bd4e96c494cfdf66df8acd807057d))
+
 ## [0.2.0](https://github.com/armaaar/thndr-mcp/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
