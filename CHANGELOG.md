@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/armaaar/thndr-mcp/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* add a write lock for watchlists, alerts and notifications ([fa7c322](https://github.com/armaaar/thndr-mcp/commit/fa7c3228421a98de8006a843be8ca56bb77bb9da))
+* **infra:** add the write lock (THNDR_WRITES=off) ([ad6a7ef](https://github.com/armaaar/thndr-mcp/commit/ad6a7ef6288ce35a83b62b052ffd2713b9e4c7de))
+
 ## [0.3.0](https://github.com/armaaar/thndr-mcp/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
