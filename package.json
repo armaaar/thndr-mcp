@@ -57,7 +57,7 @@
   "dependencies": {
     "@firebase/app": "^0.16.8",
     "@firebase/auth": "^1.13.13",
-    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/dm-sans": "^6.0.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"
